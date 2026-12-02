@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 from gymnasium import spaces
 from gymnasium.utils.env_checker import check_env
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from aero_rlmpc.atmosphere import AtmosphereParams, AtmosphereSampling, load_atmosphere_presets
 from aero_rlmpc.dynamics import VehicleParams, simulate_step
@@ -21,6 +23,7 @@ from aero_rlmpc.envs import (
     descent_env,
     make_env,
 )
+from aero_rlmpc.envs.descent_env import touchdown_state
 
 REPO = Path(__file__).resolve().parents[2]
 PRESETS: dict[str, AtmosphereSampling] = load_atmosphere_presets(
@@ -417,3 +420,222 @@ def test_limits_config_is_respected_by_soft_constraint_flag() -> None:
     env = make(config)
     _, info = env.reset(options={"episode_seed": 1, "initial_state": [0, 1000, 0, 0, 0.25, 0]})
     assert info["soft_constraint_violation"] is True
+
+
+def state_option(
+    x: float = 0.0,
+    z: float = 1000.0,
+    vx: float = 0.0,
+    vz: float = 0.0,
+    theta: float = 0.0,
+    omega: float = 0.0,
+) -> dict[str, Any]:
+    return {"episode_seed": 1, "initial_state": [x, z, vx, vz, theta, omega]}
+
+
+def run_until_done(
+    env: DescentEnv, action: np.ndarray, limit: int = 400
+) -> tuple[bool, bool, dict[str, Any]]:
+    for _ in range(limit):
+        _, _, terminated, truncated, info = env.step(action)
+        if terminated or truncated:
+            return terminated, truncated, info
+    raise AssertionError("episode did not end")
+
+
+def test_soft_landing_succeeds_and_terminates() -> None:
+    env = make()
+    env.reset(options=state_option(z=0.002, vz=-0.05))
+    _, _, terminated, truncated, info = env.step(HOVER)
+    assert (terminated, truncated) == (True, False)
+    assert info["outcome"] == "success"
+    touchdown = info["touchdown_state"]
+    assert touchdown[1] == pytest.approx(0.0, abs=1e-12)
+    assert abs(touchdown[0]) <= 0.05
+    assert np.array_equal(info["terminal_state"], env.state)
+    assert env.state[1] < 0.0
+
+
+def test_free_fall_is_a_hard_touchdown() -> None:
+    env = make()
+    env.reset(options=state_option(z=1.0, vz=-0.5))
+    terminated, truncated, info = run_until_done(env, np.zeros(2))
+    assert (terminated, truncated) == (True, False)
+    assert info["outcome"] == "hard_touchdown"
+    assert np.linalg.norm(info["touchdown_state"][2:4]) > 0.1
+    assert info["touchdown_state"][1] == pytest.approx(0.0, abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({"x": 0.2}, id="pad-miss"),
+        pytest.param({"x": -0.2}, id="pad-miss-negative"),
+        pytest.param({"vz": -0.5}, id="speed"),
+        pytest.param({"vx": 0.3, "vz": -0.05}, id="lateral-speed"),
+        pytest.param({"theta": 0.3}, id="tilt"),
+        pytest.param({"theta": -0.3}, id="tilt-negative"),
+        pytest.param({"omega": 0.6}, id="rate"),
+    ],
+)
+def test_each_touchdown_criterion_can_fail_alone(fields: dict[str, float]) -> None:
+    env = make()
+    base = {"z": 0.002, "vz": -0.05}
+    env.reset(options=state_option(**{**base, **fields}))
+    _, _, terminated, _, info = env.step(HOVER)
+    assert terminated is True
+    assert info["outcome"] == "hard_touchdown"
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({"x": 0.04}, id="pad-edge"),
+        pytest.param({"vz": -0.08}, id="speed-near-limit"),
+        pytest.param({"theta": 0.14}, id="tilt-near-limit"),
+        pytest.param({"omega": 0.25}, id="rate-near-limit"),
+    ],
+)
+def test_touchdown_criteria_accept_values_inside_thresholds(fields: dict[str, float]) -> None:
+    env = make()
+    env.reset(options=state_option(**{"z": 0.002, "vz": -0.05, **fields}))
+    assert env.step(HOVER)[4]["outcome"] == "success"
+
+
+def test_tilt_limit_failure() -> None:
+    env = make()
+    env.reset(options=state_option(theta=0.7))
+    terminated, truncated, info = run_until_done(env, np.array([0.5, 1.0]))
+    assert (terminated, truncated) == (True, False)
+    assert info["outcome"] == "tilt_limit"
+    assert abs(env.state[4]) > 0.8
+    assert info["touchdown_state"] is None
+    assert np.array_equal(info["terminal_state"], env.state)
+
+
+def test_out_of_bounds_failure() -> None:
+    env = make()
+    env.reset(options=state_option(x=2.4, vx=1.0, theta=0.1))
+    terminated, truncated, info = run_until_done(env, HOVER)
+    assert (terminated, truncated) == (True, False)
+    assert info["outcome"] == "out_of_bounds"
+    assert abs(env.state[0]) > 2.5
+    assert info["touchdown_state"] is None
+
+
+def test_out_of_bounds_on_the_negative_side() -> None:
+    env = make()
+    env.reset(options=state_option(x=-2.4, vx=-1.0))
+    assert run_until_done(env, HOVER)[2]["outcome"] == "out_of_bounds"
+
+
+def test_ground_contact_takes_priority_over_tilt_and_bounds() -> None:
+    env = make()
+    env.reset(options=state_option(x=3.0, z=0.002, vz=-0.05, theta=0.7))
+    assert env.step(HOVER)[4]["outcome"] == "hard_touchdown"
+
+
+def test_tilt_is_checked_before_bounds() -> None:
+    env = make()
+    env.reset(options=state_option(x=3.0, theta=0.9))
+    assert env.step(HOVER)[4]["outcome"] == "tilt_limit"
+
+
+def test_step_after_termination_raises_until_reset() -> None:
+    env = make()
+    env.reset(options=state_option(z=0.002, vz=-0.05))
+    env.step(HOVER)
+    with pytest.raises(RuntimeError, match="reset"):
+        env.step(HOVER)
+    env.reset(options=state_option())
+    assert env.step(HOVER)[2] is False
+
+
+def test_outcome_is_none_and_no_terminal_state_while_running() -> None:
+    env = make()
+    env.reset(options=state_option())
+    for _ in range(5):
+        _, _, terminated, truncated, info = env.step(HOVER)
+        assert (terminated, truncated) == (False, False)
+        assert info["outcome"] is None
+        assert info["touchdown_state"] is None
+        assert info["terminal_state"] is None
+
+
+def test_touchdown_state_helper_interpolates_linearly() -> None:
+    previous = np.array([0.0, 0.2, 0.1, -0.5, 0.0, 0.0])
+    current = np.array([0.3, -0.1, 0.4, -0.2, 0.3, 0.6])
+    touchdown = touchdown_state(previous, current)
+    alpha = 2.0 / 3.0
+    assert touchdown[1] == pytest.approx(0.0, abs=1e-15)
+    assert touchdown == pytest.approx(previous + alpha * (current - previous))
+    assert touchdown[0] == pytest.approx(0.2)
+    assert touchdown[3] == pytest.approx(-0.3)
+
+
+def test_touchdown_state_fraction_is_clipped() -> None:
+    previous = np.array([1.0, 0.0, 0.0, -1.0, 0.0, 0.0])
+    current = np.array([2.0, -0.1, 0.0, -1.0, 0.0, 0.0])
+    assert np.array_equal(touchdown_state(previous, current), previous)
+    below = np.array([1.0, -0.1, 0.0, -1.0, 0.0, 0.0])
+    deeper = np.array([2.0, -0.2, 0.0, -1.0, 0.0, 0.0])
+    assert np.array_equal(touchdown_state(below, deeper), below)
+    exact = np.array([2.0, 0.0, 0.0, -1.0, 0.0, 0.0])
+    start = np.array([1.0, 0.1, 0.0, -1.0, 0.0, 0.0])
+    assert np.array_equal(touchdown_state(start, exact), exact)
+
+
+def test_env_reports_interpolated_touchdown_state() -> None:
+    env = make()
+    env.reset(options=state_option(x=0.01, z=0.01, vx=0.1, vz=-0.4))
+    previous = env.state
+    _, _, terminated, _, info = env.step(HOVER)
+    current = env.state
+    assert terminated is True
+    alpha = previous[1] / (previous[1] - current[1])
+    assert 0.0 < alpha < 1.0
+    assert info["touchdown_state"] == pytest.approx(previous + alpha * (current - previous))
+    assert info["touchdown_state"][1] == pytest.approx(0.0, abs=1e-12)
+    assert previous[0] < info["touchdown_state"][0] < current[0]
+
+
+def test_success_is_judged_on_interpolated_not_final_state() -> None:
+    env = make()
+    env.reset(options=state_option(x=0.0, z=0.005, vx=0.0, vz=-0.3))
+    previous = env.state
+    info = env.step(np.array([1.0, 0.0]))[4]
+    assert env.state[1] < previous[1]
+    assert info["outcome"] == "hard_touchdown"
+    soft = make()
+    soft.reset(options=state_option(z=0.0005, vz=-0.09))
+    assert soft.step(HOVER)[4]["outcome"] == "success"
+
+
+@settings(max_examples=30, deadline=None)
+@given(
+    st.integers(0, 2**32),
+    st.lists(st.tuples(st.floats(-3.0, 3.0), st.floats(-3.0, 3.0)), min_size=1, max_size=120),
+)
+def test_random_actions_never_break_the_environment(
+    seed: int, actions: list[tuple[float, float]]
+) -> None:
+    env = make()
+    observation, _ = env.reset(options={"episode_seed": seed})
+    assert np.all(np.isfinite(observation))
+    last_time = 0.0
+    for action in actions:
+        observation, reward, terminated, truncated, info = env.step(np.array(action))
+        assert np.all(np.isfinite(observation))
+        assert np.isfinite(reward)
+        assert env.action_space.contains(info["action_applied"])
+        assert info["time"] > last_time
+        last_time = info["time"]
+        assert not (terminated and truncated)
+        assert (info["outcome"] is not None) == (terminated or truncated)
+        assert (info["terminal_state"] is not None) == (terminated or truncated)
+        if info["outcome"] in ("success", "hard_touchdown"):
+            assert info["touchdown_state"][1] == pytest.approx(0.0, abs=1e-9)
+        else:
+            assert info["touchdown_state"] is None
+        if terminated or truncated:
+            break

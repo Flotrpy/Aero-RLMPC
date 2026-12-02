@@ -13,9 +13,13 @@ from numpy.typing import ArrayLike, NDArray
 
 from aero_rlmpc.atmosphere import AtmosphereSampling, load_atmosphere_presets
 from aero_rlmpc.dynamics import (
+    OMEGA,
     THETA,
+    VX,
+    VZ,
     VehicleParams,
     WindFn,
+    X,
     Z,
     as_state,
     clip_action,
@@ -35,6 +39,7 @@ from aero_rlmpc.utils import episode_rngs, validate_seed
 WindFactory = Callable[[Scenario, Mapping[str, np.random.Generator]], WindFn | None]
 
 _OPTION_KEYS = ("episode_seed", "split", "initial_state")
+_TERMINAL_OUTCOMES = frozenset({"success", "hard_touchdown", "tilt_limit", "out_of_bounds"})
 _TIME_TOLERANCE = 1e-9
 
 
@@ -172,8 +177,9 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
         applied = clip_action(action)
         timing = self._config.timing
         scenario = self._scenario
+        previous = self._state
         self._state = simulate_step(
-            self._state,
+            previous,
             applied,
             scenario.vehicle,
             scenario.atmosphere,
@@ -182,17 +188,44 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
             self._wind_fn,
         )
         self._steps += 1
-        truncated = self.time >= timing.t_max - _TIME_TOLERANCE
-        self._outcome = "timeout" if truncated else None
-        self._done = truncated
-        return self._observe(self._state), 0.0, False, truncated, self._info(applied)
+        self._outcome, touchdown = self._classify(previous, self._state)
+        terminated = self._outcome in _TERMINAL_OUTCOMES
+        truncated = self._outcome == "timeout"
+        self._done = terminated or truncated
+        info = self._info(applied, touchdown)
+        return self._observe(self._state), 0.0, terminated, truncated, info
+
+    def _classify(
+        self, previous: NDArray[np.float64], state: NDArray[np.float64]
+    ) -> tuple[str | None, NDArray[np.float64] | None]:
+        landing, limits = self._config.landing, self._config.limits
+        if state[Z] <= 0.0:
+            touchdown = touchdown_state(previous, state)
+            soft = (
+                abs(touchdown[X]) <= landing.pad_half_width
+                and float(np.linalg.norm(touchdown[[VX, VZ]])) <= landing.soft_speed
+                and abs(touchdown[THETA]) <= landing.tilt
+                and abs(touchdown[OMEGA]) <= landing.rate
+            )
+            return ("success" if soft else "hard_touchdown"), touchdown
+        if abs(state[THETA]) > limits.tilt_failure:
+            return "tilt_limit", None
+        if abs(state[X]) > limits.x_bound:
+            return "out_of_bounds", None
+        if self.time >= self._config.timing.t_max - _TIME_TOLERANCE:
+            return "timeout", None
+        return None, None
 
     def _observe(self, state: NDArray[np.float64]) -> NDArray[np.float64]:
         t_max = self._config.timing.t_max
         time_to_go = min(max((t_max - self.time) / t_max, 0.0), 1.0)
         return np.append(self._sensors.observe(state, self._noise_rng), time_to_go)
 
-    def _info(self, applied: NDArray[np.float64] | None) -> dict[str, Any]:
+    def _info(
+        self,
+        applied: NDArray[np.float64] | None,
+        touchdown: NDArray[np.float64] | None = None,
+    ) -> dict[str, Any]:
         state = self.state
         return {
             "state": state,
@@ -201,10 +234,17 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
             "split": self.scenario.split,
             "outcome": self._outcome,
             "soft_constraint_violation": bool(abs(state[THETA]) > self._config.limits.soft_tilt),
-            "touchdown_state": None,
+            "touchdown_state": touchdown,
             "terminal_state": state.copy() if self._done else None,
             "action_applied": applied,
         }
+
+
+def touchdown_state(
+    previous: NDArray[np.float64], current: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    fraction = np.clip(previous[Z] / (previous[Z] - current[Z]), 0.0, 1.0)
+    return previous + fraction * (current - previous)
 
 
 def _checked_initial_state(value: ArrayLike) -> tuple[float, ...]:
