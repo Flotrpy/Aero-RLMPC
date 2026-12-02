@@ -16,6 +16,7 @@ from aero_rlmpc.atmosphere.sampling import (
 )
 from aero_rlmpc.atmosphere.turbulence import OUTurbulence
 from aero_rlmpc.atmosphere.wind import PowerLawShear
+from aero_rlmpc.atmosphere.wind_model import WindModel
 
 __all__ = [
     "NO_GUST",
@@ -27,6 +28,7 @@ __all__ = [
     "OneMinusCosineGust",
     "PowerLawShear",
     "RelativeRange",
+    "WindModel",
     "atmosphere_params_from_config",
     "atmosphere_sampling_from_config",
     "density",
