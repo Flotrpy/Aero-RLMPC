@@ -100,6 +100,7 @@ def make_training_vec_env(
     config_dir: str | os.PathLike[str] | None = None,
     n_envs: int | None = None,
     segment: int = 0,
+    normalization_path: str | os.PathLike[str] | None = None,
 ) -> VecNormalize:
     count = config.n_envs if n_envs is None else n_envs
     if isinstance(count, bool) or not isinstance(count, int) or count < 1:
@@ -113,6 +114,10 @@ def make_training_vec_env(
         SubprocVecEnv(factories) if config.vec_env == "subproc" else DummyVecEnv(factories)
     )
     venv.seed(seed)
+    if normalization_path is not None:
+        restored = VecNormalize.load(os.fspath(normalization_path), venv)
+        restored.training = True
+        return restored
     return VecNormalize(
         venv,
         training=True,
