@@ -1,0 +1,39 @@
+# Provisional normalized values; not validated physical data. See docs/SPECIFICATION.md §4.4 and §5.
+atmosphere:
+  nominal:
+    surface_density: 1.0
+    scale_height: 1.0
+    min_density: 1.0e-3
+  presets:
+    nominal:
+      surface_density: {max_magnitude: 0.0}
+      scale_height: {max_magnitude: 0.0}
+      layers:
+        count: [0, 0]
+        amplitude: {max_magnitude: 0.0}
+        center: [0.2, 2.0]
+        width: [0.1, 0.3]
+    train:
+      surface_density: {min_magnitude: 0.0, max_magnitude: 0.2}
+      scale_height: {min_magnitude: 0.0, max_magnitude: 0.2}
+      layers:
+        count: [0, 2]
+        amplitude: {min_magnitude: 0.0, max_magnitude: 0.2}
+        center: [0.2, 2.0]
+        width: [0.1, 0.3]
+    ood_atmos:
+      surface_density: {min_magnitude: 0.2, max_magnitude: 0.4}
+      scale_height: {min_magnitude: 0.2, max_magnitude: 0.4}
+      layers:
+        count: [1, 3]
+        amplitude: {min_magnitude: 0.2, max_magnitude: 0.4}
+        center: [0.2, 2.0]
+        width: [0.1, 0.3]
+    ood_combined:
+      surface_density: {min_magnitude: 0.2, max_magnitude: 0.4}
+      scale_height: {min_magnitude: 0.2, max_magnitude: 0.4}
+      layers:
+        count: [1, 3]
+        amplitude: {min_magnitude: 0.2, max_magnitude: 0.4}
+        center: [0.2, 2.0]
+        width: [0.1, 0.3]

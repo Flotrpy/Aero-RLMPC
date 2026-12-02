@@ -8,6 +8,9 @@ from aero_rlmpc.atmosphere.sampling import (
     AtmosphereSampling,
     LayerSampling,
     RelativeRange,
+    atmosphere_params_from_config,
+    atmosphere_sampling_from_config,
+    load_atmosphere_presets,
     sample_atmosphere,
 )
 
@@ -17,7 +20,10 @@ __all__ = [
     "AtmosphereSampling",
     "LayerSampling",
     "RelativeRange",
+    "atmosphere_params_from_config",
+    "atmosphere_sampling_from_config",
     "density",
     "density_gradient",
+    "load_atmosphere_presets",
     "sample_atmosphere",
 ]
