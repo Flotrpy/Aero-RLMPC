@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from aero_rlmpc.atmosphere.density import AtmosphereParams, density
+from aero_rlmpc.atmosphere.density import AtmosphereParams, density, density_gradient
 from aero_rlmpc.dynamics.params import VehicleParams
 
 X, Z, VX, VZ, THETA, OMEGA = range(6)
@@ -58,3 +58,38 @@ def dynamics(
     derivative[THETA] = s[OMEGA]
     derivative[OMEGA] = torque / params.inertia - params.angular_damping * s[OMEGA]
     return derivative
+
+
+def continuous_jacobians(
+    state: ArrayLike,
+    controls: ArrayLike,
+    params: VehicleParams,
+    atmosphere: AtmosphereParams,
+    wind: ArrayLike = (0.0, 0.0),
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    s = as_state(state)
+    thrust, _ = _vector("controls", controls, ACTION_DIM)
+    relative = s[[VX, VZ]] - _vector("wind", wind, 2)
+    speed = float(np.linalg.norm(relative))
+    rho = float(density(s[Z], atmosphere))
+    rho_slope = float(density_gradient(s[Z], atmosphere))
+    k = params.drag_coefficient
+    if speed > 0.0:
+        speed_gradient = np.outer(relative, relative) / speed + speed * np.eye(2)
+    else:
+        speed_gradient = np.zeros((2, 2))
+    accel = thrust / params.mass
+    a = np.zeros((STATE_DIM, STATE_DIM))
+    a[X, VX] = 1.0
+    a[Z, VZ] = 1.0
+    a[[VX, VZ], Z] = -k * rho_slope * speed * relative
+    a[np.ix_([VX, VZ], [VX, VZ])] = -k * rho * speed_gradient
+    a[VX, THETA] = accel * np.cos(s[THETA])
+    a[VZ, THETA] = -accel * np.sin(s[THETA])
+    a[THETA, OMEGA] = 1.0
+    a[OMEGA, OMEGA] = -params.angular_damping
+    b = np.zeros((STATE_DIM, ACTION_DIM))
+    b[VX, 0] = np.sin(s[THETA]) / params.mass
+    b[VZ, 0] = np.cos(s[THETA]) / params.mass
+    b[OMEGA, 1] = 1.0 / params.inertia
+    return a, b

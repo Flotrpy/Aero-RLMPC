@@ -11,6 +11,7 @@ from aero_rlmpc.dynamics.model import (
     action_to_controls,
     as_state,
     clip_action,
+    continuous_jacobians,
     dynamics,
 )
 from aero_rlmpc.dynamics.params import (
@@ -33,6 +34,7 @@ __all__ = [
     "action_to_controls",
     "as_state",
     "clip_action",
+    "continuous_jacobians",
     "dynamics",
     "load_vehicle_params",
     "rk4_step",

@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
@@ -21,6 +21,7 @@ from aero_rlmpc.dynamics import (
     Z,
     action_to_controls,
     clip_action,
+    continuous_jacobians,
     dynamics,
 )
 
@@ -254,3 +255,153 @@ def test_dynamics_is_finite_for_valid_inputs(
         derivative = dynamics(state, controls, PARAMS, atmosphere, wind)
         assert derivative.shape == (STATE_DIM,)
         assert np.all(np.isfinite(derivative))
+
+
+def numerical_jacobians(
+    state: NDArray[np.float64],
+    controls: NDArray[np.float64],
+    params: VehicleParams,
+    atmosphere: AtmosphereParams,
+    wind: NDArray[np.float64],
+    step: float = 1e-6,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    a = np.zeros((STATE_DIM, STATE_DIM))
+    for i in range(STATE_DIM):
+        delta = np.zeros(STATE_DIM)
+        delta[i] = step
+        plus = dynamics(state + delta, controls, params, atmosphere, wind)
+        minus = dynamics(state - delta, controls, params, atmosphere, wind)
+        a[:, i] = (plus - minus) / (2.0 * step)
+    b = np.zeros((STATE_DIM, ACTION_DIM))
+    for i in range(ACTION_DIM):
+        delta = np.zeros(ACTION_DIM)
+        delta[i] = step
+        plus = dynamics(state, controls + delta, params, atmosphere, wind)
+        minus = dynamics(state, controls - delta, params, atmosphere, wind)
+        b[:, i] = (plus - minus) / (2.0 * step)
+    return a, b
+
+
+def assert_matches_finite_differences(
+    state: NDArray[np.float64],
+    controls: NDArray[np.float64],
+    params: VehicleParams,
+    atmosphere: AtmosphereParams,
+    wind: NDArray[np.float64],
+) -> None:
+    a, b = continuous_jacobians(state, controls, params, atmosphere, wind)
+    a_fd, b_fd = numerical_jacobians(state, controls, params, atmosphere, wind)
+    assert a.shape == (STATE_DIM, STATE_DIM)
+    assert b.shape == (STATE_DIM, ACTION_DIM)
+    assert np.allclose(a, a_fd, rtol=1e-5, atol=1e-7)
+    assert np.allclose(b, b_fd, rtol=1e-5, atol=1e-7)
+
+
+@st.composite
+def anomaly_atmospheres(draw: st.DrawFn) -> AtmosphereParams:
+    layers = tuple(
+        AnomalyLayer(
+            amplitude=draw(st.floats(-0.4, 0.4)),
+            center=draw(st.floats(0.0, 3.0)),
+            width=draw(st.floats(0.05, 0.5)),
+        )
+        for _ in range(draw(st.integers(0, 3)))
+    )
+    return AtmosphereParams(
+        surface_density=draw(st.floats(0.6, 1.4)),
+        scale_height=draw(st.floats(0.6, 1.4)),
+        layers=layers,
+    )
+
+
+@FAST
+@given(
+    state=st.lists(finite, min_size=STATE_DIM, max_size=STATE_DIM),
+    thrust=st.floats(0.0, 2.0),
+    torque=st.floats(-0.5, 0.5),
+    wind=st.lists(st.floats(-0.4, 0.4), min_size=2, max_size=2),
+    atmosphere=anomaly_atmospheres(),
+    drag=st.floats(0.0, 0.6),
+)
+def test_jacobians_match_central_differences(
+    state: list[float],
+    thrust: float,
+    torque: float,
+    wind: list[float],
+    atmosphere: AtmosphereParams,
+    drag: float,
+) -> None:
+    s = np.array(state)
+    w = np.array(wind)
+    assume(np.linalg.norm(s[[VX, VZ]] - w) > 1e-3)
+    params = VehicleParams(drag_coefficient=drag)
+    assert_matches_finite_differences(s, np.array([thrust, torque]), params, atmosphere, w)
+
+
+def test_jacobians_match_on_anomaly_layer_flank() -> None:
+    state = state_of(z=1.1, vx=0.4, vz=-0.6, theta=0.2, omega=0.1)
+    assert_matches_finite_differences(
+        state, np.array([1.2, 0.1]), PARAMS, LAYERED, np.array([0.1, -0.05])
+    )
+
+
+def test_jacobians_have_expected_structure() -> None:
+    a, b = continuous_jacobians(state_of(z=0.5), [1.0, 0.0], NO_DRAG, NOMINAL)
+    expected_a = np.zeros((STATE_DIM, STATE_DIM))
+    expected_a[X, VX] = 1.0
+    expected_a[Z, VZ] = 1.0
+    expected_a[VX, THETA] = 1.0
+    expected_a[THETA, OMEGA] = 1.0
+    expected_a[OMEGA, OMEGA] = -NO_DRAG.angular_damping
+    assert np.array_equal(a, expected_a)
+    assert np.array_equal(b[[VX, VZ]], [[0.0, 0.0], [1.0, 0.0]])
+    assert b[OMEGA, 1] == 1.0
+
+
+def test_input_matrix_scales_with_mass_and_inertia() -> None:
+    params = VehicleParams(mass=1.25, inertia=0.8)
+    _, b = continuous_jacobians(state_of(theta=0.3), [1.0, 0.0], params, NOMINAL)
+    assert b[VX, 0] == pytest.approx(math.sin(0.3) / 1.25)
+    assert b[VZ, 0] == pytest.approx(math.cos(0.3) / 1.25)
+    assert b[OMEGA, 1] == pytest.approx(1.0 / 0.8)
+
+
+def test_jacobian_has_zero_drag_block_at_zero_relative_velocity() -> None:
+    wind = (0.2, -0.1)
+    state = state_of(z=0.7, vx=wind[0], vz=wind[1])
+    a, _ = continuous_jacobians(state, [1.0, 0.0], PARAMS, LAYERED, wind)
+    assert np.array_equal(a[np.ix_([VX, VZ], [VX, VZ])], np.zeros((2, 2)))
+    assert np.array_equal(a[[VX, VZ], Z], [0.0, 0.0])
+    assert np.all(np.isfinite(a))
+
+
+def test_drag_block_is_negative_semidefinite() -> None:
+    a, _ = continuous_jacobians(state_of(z=0.3, vx=0.4, vz=-0.7), [1.0, 0.0], PARAMS, NOMINAL)
+    block = a[np.ix_([VX, VZ], [VX, VZ])]
+    assert np.all(np.linalg.eigvalsh(0.5 * (block + block.T)) < 0.0)
+
+
+def test_jacobian_density_term_vanishes_below_density_floor() -> None:
+    floored = AtmosphereParams(min_density=0.5)
+    state = state_of(z=2.0, vx=0.5, vz=-0.3)
+    wind = np.array([0.0, 0.0])
+    a, _ = continuous_jacobians(state, [1.0, 0.0], PARAMS, floored, wind)
+    assert np.array_equal(a[[VX, VZ], Z], [0.0, 0.0])
+    assert_matches_finite_differences(state, np.array([1.0, 0.0]), PARAMS, floored, wind)
+
+
+@pytest.mark.parametrize(
+    ("state", "controls", "wind"),
+    [
+        (np.zeros(5), [1.0, 0.0], (0.0, 0.0)),
+        (np.full(6, np.nan), [1.0, 0.0], (0.0, 0.0)),
+        (np.zeros(6), [1.0], (0.0, 0.0)),
+        (np.zeros(6), [1.0, math.inf], (0.0, 0.0)),
+        (np.zeros(6), [1.0, 0.0], (0.0,)),
+    ],
+)
+def test_jacobians_reject_invalid_inputs(
+    state: NDArray[np.float64], controls: list[float], wind: tuple[float, ...]
+) -> None:
+    with pytest.raises(ValueError):
+        continuous_jacobians(state, controls, PARAMS, NOMINAL, wind)
