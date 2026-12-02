@@ -30,6 +30,12 @@ from aero_rlmpc.envs.scenarios import (
     split_episode_seeds,
 )
 from aero_rlmpc.envs.sensors import SensorModel
+from aero_rlmpc.envs.wrappers import (
+    ACTION_BOX_HIGH,
+    ACTION_BOX_LOW,
+    ActionRescaleWrapper,
+    rescale_action,
+)
 
 ENV_ID = "AeroRLMPC/Descent-v0"
 
@@ -42,8 +48,11 @@ def register_envs() -> None:
 register_envs()
 
 __all__ = [
+    "ACTION_BOX_HIGH",
+    "ACTION_BOX_LOW",
     "ENV_ID",
     "SPLIT_ATMOSPHERE_PRESET",
+    "ActionRescaleWrapper",
     "ActuatorConfig",
     "DescentEnv",
     "EnvConfig",
@@ -65,6 +74,7 @@ __all__ = [
     "load_env_config",
     "make_env",
     "register_envs",
+    "rescale_action",
     "resolve_atmosphere_preset",
     "sample_initial_state",
     "split_episode_seeds",

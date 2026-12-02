@@ -60,7 +60,10 @@ quote-style = "double"
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 markers = ["slow: long-running tests excluded from default CI runs"]
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    "ignore:'encoding' argument not specified:EncodingWarning:stable_baselines3",
+]
 
 [tool.coverage.run]
 source = ["aero_rlmpc"]

@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from aero_rlmpc.training.config import PPOTrainingConfig
+
 
 @pytest.fixture(scope="session")
 def repo_root() -> Path:
@@ -20,3 +22,20 @@ def tmp_yaml(tmp_path: Path) -> Callable[..., Path]:
         return path
 
     return write
+
+
+@pytest.fixture
+def tiny_config() -> PPOTrainingConfig:
+    return PPOTrainingConfig(
+        n_steps=32,
+        batch_size=16,
+        n_epochs=1,
+        net_arch_pi=(8,),
+        net_arch_vf=(8,),
+        total_timesteps=64,
+        checkpoint_freq=32,
+        eval_freq=32,
+        eval_episodes=1,
+        train_split="calm_nominal",
+        validation_split="calm_nominal",
+    )
