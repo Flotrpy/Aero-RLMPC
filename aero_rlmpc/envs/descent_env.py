@@ -1,0 +1,227 @@
+from __future__ import annotations
+
+import dataclasses
+import os
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any, ClassVar
+
+import gymnasium as gym
+import numpy as np
+from gymnasium import spaces
+from numpy.typing import ArrayLike, NDArray
+
+from aero_rlmpc.atmosphere import AtmosphereSampling, load_atmosphere_presets
+from aero_rlmpc.dynamics import (
+    THETA,
+    VehicleParams,
+    WindFn,
+    Z,
+    as_state,
+    clip_action,
+    load_vehicle_params,
+    simulate_step,
+)
+from aero_rlmpc.envs.config import EnvConfig, load_env_config
+from aero_rlmpc.envs.scenarios import (
+    Scenario,
+    VehicleSampler,
+    build_scenario,
+    resolve_atmosphere_preset,
+)
+from aero_rlmpc.envs.sensors import SensorModel
+from aero_rlmpc.utils import episode_rngs, validate_seed
+
+WindFactory = Callable[[Scenario, Mapping[str, np.random.Generator]], WindFn | None]
+
+_OPTION_KEYS = ("episode_seed", "split", "initial_state")
+_TIME_TOLERANCE = 1e-9
+
+
+def default_config_dir() -> Path:
+    path = Path(__file__).resolve().parents[2] / "configs"
+    if not path.is_dir():
+        raise FileNotFoundError(
+            f"default config directory {path} does not exist; pass explicit config objects "
+            "or a config directory"
+        )
+    return path
+
+
+class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
+    metadata: ClassVar[dict[str, Any]] = {"render_modes": []}
+
+    def __init__(
+        self,
+        config: EnvConfig | None = None,
+        split: str = "train",
+        *,
+        atmosphere_sampling: Mapping[str, AtmosphereSampling],
+        vehicle: VehicleParams | None = None,
+        vehicle_sampler: VehicleSampler | None = None,
+        wind_factory: WindFactory | None = None,
+    ) -> None:
+        super().__init__()
+        self._config = EnvConfig() if config is None else config
+        if not isinstance(self._config, EnvConfig):
+            raise TypeError(f"config must be EnvConfig, got {type(self._config).__name__}")
+        self._atmosphere_sampling = dict(atmosphere_sampling)
+        resolve_atmosphere_preset(split, self._atmosphere_sampling)
+        self._split = split
+        self._vehicle = VehicleParams() if vehicle is None else vehicle
+        self._vehicle_sampler = vehicle_sampler
+        self._wind_factory = wind_factory
+        self._sensors = SensorModel(tuple(self._config.sensors.noise_std))
+        self.action_space = spaces.Box(
+            low=np.array([0.0, -1.0]), high=np.array([1.0, 1.0]), dtype=np.float64
+        )
+        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(7,), dtype=np.float64)
+        self._scenario: Scenario | None = None
+        self._state: NDArray[np.float64] | None = None
+        self._wind_fn: WindFn | None = None
+        self._noise_rng = np.random.default_rng()
+        self._steps = 0
+        self._done = False
+        self._outcome: str | None = None
+
+    @classmethod
+    def from_files(
+        cls,
+        env_config_path: str | os.PathLike[str],
+        atmosphere_path: str | os.PathLike[str],
+        split: str = "train",
+        vehicle_path: str | os.PathLike[str] | None = None,
+        **kwargs: Any,
+    ) -> DescentEnv:
+        vehicle = None if vehicle_path is None else load_vehicle_params(vehicle_path)
+        return cls(
+            load_env_config(env_config_path),
+            split,
+            atmosphere_sampling=load_atmosphere_presets(atmosphere_path)[1],
+            vehicle=vehicle,
+            **kwargs,
+        )
+
+    @property
+    def config(self) -> EnvConfig:
+        return self._config
+
+    @property
+    def scenario(self) -> Scenario:
+        if self._scenario is None:
+            raise RuntimeError("scenario is unavailable before reset()")
+        return self._scenario
+
+    @property
+    def state(self) -> NDArray[np.float64]:
+        if self._state is None:
+            raise RuntimeError("state is unavailable before reset()")
+        return self._state.copy()
+
+    @property
+    def time(self) -> float:
+        return self._steps * self._config.timing.dt
+
+    def reset(
+        self,
+        *,
+        seed: int | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> tuple[NDArray[np.float64], dict[str, Any]]:
+        super().reset(seed=seed)
+        opts = {} if options is None else dict(options)
+        unknown = sorted(set(opts) - set(_OPTION_KEYS))
+        if unknown:
+            raise ValueError(
+                f"unknown reset options {unknown}; expected a subset of {_OPTION_KEYS}"
+            )
+        if "episode_seed" in opts:
+            episode_seed = validate_seed(opts["episode_seed"])
+        else:
+            episode_seed = int(self.np_random.integers(0, 2**63))
+        split = opts.get("split", self._split)
+        scenario = build_scenario(
+            episode_seed,
+            split,
+            self._atmosphere_sampling,
+            self._config,
+            self._vehicle,
+            self._vehicle_sampler,
+        )
+        if "initial_state" in opts:
+            scenario = dataclasses.replace(
+                scenario, initial_state=_checked_initial_state(opts["initial_state"])
+            )
+        rngs = episode_rngs(episode_seed)
+        self._scenario = scenario
+        self._state = scenario.initial_state_array
+        self._noise_rng = rngs["sensor_noise"]
+        self._wind_fn = None if self._wind_factory is None else self._wind_factory(scenario, rngs)
+        self._steps = 0
+        self._done = False
+        self._outcome = None
+        return self._observe(self._state), self._info(None)
+
+    def step(
+        self, action: ArrayLike
+    ) -> tuple[NDArray[np.float64], float, bool, bool, dict[str, Any]]:
+        if self._scenario is None or self._state is None:
+            raise RuntimeError("step() called before reset()")
+        if self._done:
+            raise RuntimeError("step() called after the episode ended; call reset()")
+        applied = clip_action(action)
+        timing = self._config.timing
+        scenario = self._scenario
+        self._state = simulate_step(
+            self._state,
+            applied,
+            scenario.vehicle,
+            scenario.atmosphere,
+            timing.dt,
+            timing.substeps,
+            self._wind_fn,
+        )
+        self._steps += 1
+        truncated = self.time >= timing.t_max - _TIME_TOLERANCE
+        self._outcome = "timeout" if truncated else None
+        self._done = truncated
+        return self._observe(self._state), 0.0, False, truncated, self._info(applied)
+
+    def _observe(self, state: NDArray[np.float64]) -> NDArray[np.float64]:
+        t_max = self._config.timing.t_max
+        time_to_go = min(max((t_max - self.time) / t_max, 0.0), 1.0)
+        return np.append(self._sensors.observe(state, self._noise_rng), time_to_go)
+
+    def _info(self, applied: NDArray[np.float64] | None) -> dict[str, Any]:
+        state = self.state
+        return {
+            "state": state,
+            "time": self.time,
+            "episode_seed": self.scenario.episode_seed,
+            "split": self.scenario.split,
+            "outcome": self._outcome,
+            "soft_constraint_violation": bool(abs(state[THETA]) > self._config.limits.soft_tilt),
+            "touchdown_state": None,
+            "terminal_state": state.copy() if self._done else None,
+            "action_applied": applied,
+        }
+
+
+def _checked_initial_state(value: ArrayLike) -> tuple[float, ...]:
+    state = as_state(value)
+    if state[Z] <= 0.0:
+        raise ValueError(f"initial_state must start above the ground, got z={state[Z]}")
+    return tuple(float(item) for item in state)
+
+
+def make_env(
+    split: str = "train", config_dir: str | os.PathLike[str] | None = None, **kwargs: Any
+) -> DescentEnv:
+    root = default_config_dir() if config_dir is None else Path(config_dir)
+    return DescentEnv.from_files(
+        root / "env" / "default.yaml",
+        root / "env" / "atmosphere.yaml",
+        split,
+        vehicle_path=root / "env" / "vehicle.yaml",
+        **kwargs,
+    )
