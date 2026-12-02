@@ -1,3 +1,4 @@
+from aero_rlmpc.dynamics.integrators import WindFn, rk4_step, simulate_step
 from aero_rlmpc.dynamics.model import (
     ACTION_DIM,
     OMEGA,
@@ -8,6 +9,7 @@ from aero_rlmpc.dynamics.model import (
     X,
     Z,
     action_to_controls,
+    as_state,
     clip_action,
     dynamics,
 )
@@ -25,11 +27,15 @@ __all__ = [
     "VX",
     "VZ",
     "VehicleParams",
+    "WindFn",
     "X",
     "Z",
     "action_to_controls",
+    "as_state",
     "clip_action",
     "dynamics",
     "load_vehicle_params",
+    "rk4_step",
+    "simulate_step",
     "vehicle_params_from_config",
 ]

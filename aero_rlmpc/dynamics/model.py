@@ -23,6 +23,10 @@ def _vector(name: str, value: ArrayLike, size: int) -> NDArray[np.float64]:
     return array
 
 
+def as_state(state: ArrayLike) -> NDArray[np.float64]:
+    return _vector("state", state, STATE_DIM)
+
+
 def clip_action(action: ArrayLike) -> NDArray[np.float64]:
     return np.clip(_vector("action", action, ACTION_DIM), _ACTION_LOW, _ACTION_HIGH)
 
@@ -39,7 +43,7 @@ def dynamics(
     atmosphere: AtmosphereParams,
     wind: ArrayLike = (0.0, 0.0),
 ) -> NDArray[np.float64]:
-    s = _vector("state", state, STATE_DIM)
+    s = as_state(state)
     thrust, torque = _vector("controls", controls, ACTION_DIM)
     relative = s[[VX, VZ]] - _vector("wind", wind, 2)
     drag = (
