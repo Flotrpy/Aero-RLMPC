@@ -18,6 +18,7 @@ from aero_rlmpc.utils.seeding import (
     stream_key,
     validate_seed,
 )
+from aero_rlmpc.utils.splits import load_seed_splits
 
 __all__ = [
     "DEFAULT_STREAMS",
@@ -28,6 +29,7 @@ __all__ = [
     "deep_merge",
     "episode_rngs",
     "load_config",
+    "load_seed_splits",
     "load_yaml",
     "make_rng",
     "make_seed_sequence",

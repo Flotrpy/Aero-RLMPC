@@ -1,0 +1,22 @@
+seed_splits:
+  train:
+    start: 0
+    count: 10
+  validation:
+    start: 50000
+    count: 50
+  id_test:
+    start: 100000
+    count: 200
+  ood_wind:
+    start: 200000
+    count: 200
+  ood_atmos:
+    start: 300000
+    count: 200
+  ood_combined:
+    start: 400000
+    count: 200
+  calm_nominal:
+    start: 500000
+    count: 50
