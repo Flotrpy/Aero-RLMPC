@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aero-rlmpc"
+version = "0.1.0"
+description = "Educational normalized 2D descent simulation comparing baseline, MPC-inspired, PPO and hybrid residual-RL controllers."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Affan Shaik" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "numpy>=1.26,<3",
+    "scipy>=1.11,<2",
+    "pyyaml>=6.0,<7",
+    "gymnasium>=1.0,<2",
+    "cvxpy>=1.5,<2",
+    "clarabel>=0.9,<1",
+    "pandas>=2.1,<4",
+    "matplotlib>=3.8,<4",
+]
+
+[project.optional-dependencies]
+rl = ["torch>=2.2,<3", "stable-baselines3>=2.3,<3"]
+dashboard = ["streamlit>=1.30,<2", "pyarrow>=14"]
+dev = [
+    "pytest>=8,<10",
+    "pytest-cov>=5,<8",
+    "hypothesis>=6.100,<7",
+    "ruff==0.17.6",
+]
+
+[tool.setuptools.packages.find]
+include = ["aero_rlmpc*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "NPY", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["aero_rlmpc"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+markers = ["slow: long-running tests excluded from default CI runs"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["aero_rlmpc"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
