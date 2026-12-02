@@ -20,6 +20,14 @@ from aero_rlmpc.dynamics.params import (
     load_vehicle_params,
     vehicle_params_from_config,
 )
+from aero_rlmpc.dynamics.randomization import (
+    VehicleRandomizationConfig,
+    VehicleSampling,
+    load_vehicle_randomization,
+    sample_vehicle,
+    vehicle_randomization_from_config,
+    vehicle_sampling_from_config,
+)
 
 __all__ = [
     "ACTION_DIM",
@@ -30,6 +38,8 @@ __all__ = [
     "VZ",
     "DiscreteAffineModel",
     "VehicleParams",
+    "VehicleRandomizationConfig",
+    "VehicleSampling",
     "WindFn",
     "X",
     "Z",
@@ -40,7 +50,11 @@ __all__ = [
     "dynamics",
     "linearize_discrete",
     "load_vehicle_params",
+    "load_vehicle_randomization",
     "rk4_step",
+    "sample_vehicle",
     "simulate_step",
     "vehicle_params_from_config",
+    "vehicle_randomization_from_config",
+    "vehicle_sampling_from_config",
 ]

@@ -1,0 +1,26 @@
+# Provisional normalized values; not validated physical data. See docs/SPECIFICATION.md §5.3.
+vehicle_randomization:
+  presets:
+    nominal:
+      mass: {max_magnitude: 0.0}
+      inertia: {max_magnitude: 0.0}
+      drag_coefficient: {max_magnitude: 0.0}
+      angular_damping: {max_magnitude: 0.0}
+    in_range:
+      mass: {max_magnitude: 0.2}
+      inertia: {max_magnitude: 0.2}
+      drag_coefficient: {max_magnitude: 0.2}
+      angular_damping: {max_magnitude: 0.2}
+    ood:
+      mass: {min_magnitude: 0.2, max_magnitude: 0.4}
+      inertia: {min_magnitude: 0.2, max_magnitude: 0.4}
+      drag_coefficient: {min_magnitude: 0.2, max_magnitude: 0.4}
+      angular_damping: {min_magnitude: 0.2, max_magnitude: 0.4}
+  splits:
+    train: in_range
+    validation: in_range
+    id_test: in_range
+    ood_wind: in_range
+    ood_atmos: in_range
+    ood_combined: ood
+    calm_nominal: nominal
