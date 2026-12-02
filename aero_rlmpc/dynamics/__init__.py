@@ -1,4 +1,5 @@
 from aero_rlmpc.dynamics.integrators import WindFn, rk4_step, simulate_step
+from aero_rlmpc.dynamics.linearize import DiscreteAffineModel, linearize_discrete
 from aero_rlmpc.dynamics.model import (
     ACTION_DIM,
     OMEGA,
@@ -27,6 +28,7 @@ __all__ = [
     "THETA",
     "VX",
     "VZ",
+    "DiscreteAffineModel",
     "VehicleParams",
     "WindFn",
     "X",
@@ -36,6 +38,7 @@ __all__ = [
     "clip_action",
     "continuous_jacobians",
     "dynamics",
+    "linearize_discrete",
     "load_vehicle_params",
     "rk4_step",
     "simulate_step",
