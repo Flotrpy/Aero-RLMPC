@@ -5,8 +5,8 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 49 |
-| Latest completed milestone | M5, Baseline C1 (local checks passed on Python 3.11, 3.12 and 3.13) |
+| Total meaningful commits completed | 57 |
+| Latest completed milestone | M6, MPC-inspired C2 (local checks passed on Python 3.11, 3.12 and 3.13) |
 | Date of latest recorded milestone (EST) | 2026-12-02 |
 
 ## Commits per milestone
@@ -21,7 +21,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M3 | Environment | 24 | 8 |
 | M4 | Disturbances and uncertainty | 20 | 12 |
 | M5 | Baseline (C1) | 12 | 6 |
-| M6 | MPC-inspired (C2) | 32 | 0 |
+| M6 | MPC-inspired (C2) | 32 | 8 |
 | M7 | Standalone PPO (C3) | 24 | 0 |
 | M8 | Hybrid (C4) | 24 | 0 |
 | M9 | Evaluation and statistics | 28 | 0 |
@@ -29,7 +29,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M11 | Visualization and dashboard | 24 | 0 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **49** |
+| | **Total** | **300** | **57** |
 
 ## M0 commits
 
@@ -102,6 +102,17 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 5. `feat: freeze tuned baseline gains with provenance`
 6. `docs: document baseline milestone in README and tracker`
 
+## M6 commits
+
+1. `feat: add MPC configuration and horizon reference generation`
+2. `feat: add DARE terminal cost at nominal hover`
+3. `feat: add DPP-compliant linearized MPC quadratic program`
+4. `feat: add MPC-inspired controller with fallback chain`
+5. `feat: add MPC weight candidate comparison and tuning script`
+6. `feat: freeze sanity-tuned MPC weights with provenance`
+7. `feat: add MPC timing benchmark script and recorded results`
+8. `docs: document MPC milestone and altitude-floor decision`
+
 ## CI status
 
 - M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
@@ -111,7 +122,8 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 
 ## Remaining work
 
-- M6 (MPC-inspired C2) is next: linearized QP with CVXPY and Clarabel, DARE terminal cost, soft constraints, fallback chain and timing benchmark, with tests.
+- M7 (Standalone PPO C3) is next: Stable-Baselines3 PPO pipeline, callbacks, checkpoints, resumable training and a training-throughput benchmark, with tests.
+- Compute budget: C2 runs at about 180 environment steps per second on one process (`results/benchmarks/mpc_timing.json`), which bounds C4 training throughput. The M7/M10 throughput benchmark decides the target-vs-fallback budget (spec §7).
 - M10 pilot: revisit the C1 tuning protocol. Success is saturated on calm conditions, so the tie-break selects the least aggressive gains; the pilot should decide, on validation seeds only, whether C1 is re-tuned with disturbances on before the main experiments.
 - Milestones M7 to M13 have not started.
 
