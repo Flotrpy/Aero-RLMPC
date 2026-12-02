@@ -6,6 +6,7 @@ import pytest
 
 import aero_rlmpc
 import aero_rlmpc.atmosphere
+import aero_rlmpc.controllers
 import aero_rlmpc.dynamics
 import aero_rlmpc.envs
 import aero_rlmpc.utils
@@ -22,7 +23,14 @@ def test_public_api() -> None:
 
 
 @pytest.mark.parametrize(
-    "module", [aero_rlmpc.utils, aero_rlmpc.atmosphere, aero_rlmpc.dynamics, aero_rlmpc.envs]
+    "module",
+    [
+        aero_rlmpc.utils,
+        aero_rlmpc.atmosphere,
+        aero_rlmpc.dynamics,
+        aero_rlmpc.envs,
+        aero_rlmpc.controllers,
+    ],
 )
 def test_subpackage_exports_exist(module: ModuleType) -> None:
     for name in module.__all__:
