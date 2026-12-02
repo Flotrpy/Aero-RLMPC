@@ -4,10 +4,10 @@ import math
 
 import numpy as np
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from aero_rlmpc.atmosphere import AnomalyLayer, AtmosphereParams, density
+from aero_rlmpc.atmosphere import AnomalyLayer, AtmosphereParams, density, density_gradient
 
 FAST = settings(max_examples=50, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 
@@ -187,3 +187,60 @@ def test_deep_negative_layer_is_clipped_at_floor() -> None:
     params = AtmosphereParams(layers=(AnomalyLayer(-1.5, 1.0, 0.2),), min_density=0.05)
     assert density(1.0, params) == 0.05
     assert density(0.0, params) == pytest.approx(1.0, rel=1e-3)
+
+
+def test_gradient_without_layers_is_negative_and_analytic() -> None:
+    params = AtmosphereParams(surface_density=1.4, scale_height=0.8)
+    for z in (0.0, 0.5, 2.0):
+        expected = -1.4 / 0.8 * math.exp(-z / 0.8)
+        assert density_gradient(z, params) == pytest.approx(expected, rel=1e-12)
+        assert density_gradient(z, params) < 0.0
+
+
+def test_gradient_is_zero_on_floor() -> None:
+    assert density_gradient(100.0, NOMINAL) == 0.0
+    clipped = AtmosphereParams(layers=(AnomalyLayer(-1.5, 1.0, 0.2),), min_density=0.05)
+    assert density_gradient(1.0, clipped) == 0.0
+
+
+def test_gradient_scalar_and_array_shapes() -> None:
+    params = AtmosphereParams(layers=(AnomalyLayer(0.3, 1.0, 0.2),))
+    assert type(density_gradient(0.5, params)) is float
+    assert type(density_gradient(np.array(0.5), params)) is float
+    z = np.linspace(0.0, 2.0, 6).reshape(2, 3)
+    out = density_gradient(z, params)
+    assert isinstance(out, np.ndarray)
+    assert out.shape == (2, 3)
+    flat = [density_gradient(float(value), params) for value in z.ravel()]
+    np.testing.assert_allclose(out.ravel(), flat)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_gradient_rejects_non_finite_altitude(bad: float) -> None:
+    with pytest.raises(ValueError):
+        density_gradient(bad, NOMINAL)
+
+
+@given(
+    st.floats(min_value=0.0, max_value=3.0),
+    st.floats(min_value=0.5, max_value=1.5),
+    st.floats(min_value=0.5, max_value=2.0),
+    layers_strategy(),
+)
+@FAST
+def test_gradient_matches_central_finite_differences(
+    z: float, rho_s: float, height: float, layers: tuple[AnomalyLayer, ...]
+) -> None:
+    params = AtmosphereParams(
+        surface_density=rho_s, scale_height=height, layers=layers, min_density=1e-3
+    )
+    step = 1e-6
+    lower, upper = z - step, z + step
+    unclipped = AtmosphereParams(
+        surface_density=rho_s, scale_height=height, layers=layers, min_density=1e-300
+    )
+    margins = [float(density(point, unclipped)) - params.min_density for point in (lower, z, upper)]
+    assume(all(abs(margin) > 1e-6 for margin in margins))
+    assume(all(margin > 0 for margin in margins) or all(margin < 0 for margin in margins))
+    numeric = (float(density(upper, params)) - float(density(lower, params))) / (2.0 * step)
+    assert density_gradient(z, params) == pytest.approx(numeric, rel=1e-5, abs=1e-8)

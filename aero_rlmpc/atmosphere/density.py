@@ -59,16 +59,31 @@ def _as_finite_array(z: ArrayLike) -> NDArray[np.float64]:
     return values
 
 
-def _bump(altitude: NDArray[np.float64], params: AtmosphereParams) -> NDArray[np.float64]:
-    total = np.zeros_like(altitude)
+def _components(
+    altitude: NDArray[np.float64], params: AtmosphereParams
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    base = params.surface_density * np.exp(-altitude / params.scale_height)
+    bump = np.zeros_like(altitude)
+    bump_slope = np.zeros_like(altitude)
     for layer in params.layers:
         offset = altitude - layer.center
-        total = total + layer.amplitude * np.exp(-(offset**2) / (2.0 * layer.width**2))
-    return total
+        term = layer.amplitude * np.exp(-(offset**2) / (2.0 * layer.width**2))
+        bump = bump + term
+        bump_slope = bump_slope - term * offset / layer.width**2
+    return base, bump, bump_slope
 
 
 def density(z: ArrayLike, params: AtmosphereParams) -> float | NDArray[np.float64]:
     altitude = _as_finite_array(z)
-    base = params.surface_density * np.exp(-altitude / params.scale_height)
-    values = np.maximum(base * (1.0 + _bump(altitude, params)), params.min_density)
+    base, bump, _ = _components(altitude, params)
+    values = np.maximum(base * (1.0 + bump), params.min_density)
+    return float(values) if altitude.ndim == 0 else values
+
+
+def density_gradient(z: ArrayLike, params: AtmosphereParams) -> float | NDArray[np.float64]:
+    altitude = _as_finite_array(z)
+    base, bump, bump_slope = _components(altitude, params)
+    unclipped = base * (1.0 + bump)
+    slope = base * (bump_slope - (1.0 + bump) / params.scale_height)
+    values = np.where(unclipped > params.min_density, slope, 0.0)
     return float(values) if altitude.ndim == 0 else values
