@@ -13,7 +13,16 @@ from aero_rlmpc.utils._validation import as_mapping, as_number, check_keys, vali
 from aero_rlmpc.utils.config import ConfigError, load_config
 
 _STATE_FIELDS = ("x", "z", "vx", "vz", "theta", "omega")
-_SECTIONS = ("timing", "initial_state", "landing", "limits", "reference", "sensors", "reward")
+_SECTIONS = (
+    "timing",
+    "initial_state",
+    "landing",
+    "limits",
+    "reference",
+    "sensors",
+    "reward",
+    "actuator",
+)
 
 
 def _positive(name: str, value: object) -> float:
@@ -168,6 +177,20 @@ class RewardConfig:
 
 
 @dataclass(frozen=True)
+class ActuatorConfig:
+    lag_time_constant: float = 0.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "lag_time_constant", _non_negative("lag_time_constant", self.lag_time_constant)
+        )
+
+    @property
+    def enabled(self) -> bool:
+        return self.lag_time_constant > 0.0
+
+
+@dataclass(frozen=True)
 class EnvConfig:
     timing: TimingConfig = field(default_factory=TimingConfig)
     initial_state: InitialStateBox = field(default_factory=InitialStateBox)
@@ -176,6 +199,7 @@ class EnvConfig:
     reference: ReferenceProfile = field(default_factory=ReferenceProfile)
     sensors: SensorConfig = field(default_factory=SensorConfig)
     reward: RewardConfig = field(default_factory=RewardConfig)
+    actuator: ActuatorConfig = field(default_factory=ActuatorConfig)
 
     def __post_init__(self) -> None:
         for name, expected in (
@@ -186,6 +210,7 @@ class EnvConfig:
             ("reference", ReferenceProfile),
             ("sensors", SensorConfig),
             ("reward", RewardConfig),
+            ("actuator", ActuatorConfig),
         ):
             value = getattr(self, name)
             if not isinstance(value, expected):
@@ -268,6 +293,7 @@ def env_config_from_config(mapping: Mapping[str, Any], name: str = "env") -> Env
             reference=_flat_section(ReferenceProfile, section["reference"], "reference"),
             sensors=_sensors(section["sensors"]),
             reward=_flat_section(RewardConfig, section["reward"], "reward"),
+            actuator=_flat_section(ActuatorConfig, section["actuator"], "actuator"),
         )
 
     return validated(name, build)

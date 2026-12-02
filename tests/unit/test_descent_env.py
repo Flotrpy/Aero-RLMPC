@@ -16,6 +16,7 @@ from aero_rlmpc.atmosphere import AtmosphereParams, AtmosphereSampling, load_atm
 from aero_rlmpc.dynamics import VehicleParams, simulate_step
 from aero_rlmpc.envs import (
     ENV_ID,
+    ActuatorConfig,
     DescentEnv,
     EnvConfig,
     LimitsConfig,
@@ -315,6 +316,104 @@ def test_soft_constraint_flag_tracks_tilt_limit() -> None:
     upright = {"initial_state": [0.0, 1000.0, 0.0, 0.0, 0.4, 0.0]}
     _, info = env.reset(options={"episode_seed": 1, **upright})
     assert info["soft_constraint_violation"] is False
+
+
+def lagged(tau: float) -> EnvConfig:
+    return EnvConfig(actuator=ActuatorConfig(lag_time_constant=tau))
+
+
+def test_actuator_lag_is_off_by_default_and_applies_commands_unchanged() -> None:
+    assert not EnvConfig().actuator.enabled
+    plain, explicit = make(), make(lagged(0.0))
+    actions = np.random.default_rng(3).uniform([-0.5, -1.5], [1.5, 1.5], size=(30, 2))
+    first = rollout(plain, {"episode_seed": 4, **HIGH_HOVER}, actions)
+    second = rollout(explicit, {"episode_seed": 4, **HIGH_HOVER}, actions)
+    assert np.array_equal(first, second)
+    explicit.reset(options={"episode_seed": 4, **HIGH_HOVER})
+    _, _, _, _, info = explicit.step(np.array([0.9, -0.4]))
+    assert info["action_applied"].tolist() == [0.9, -0.4]
+
+
+def test_vanishing_lag_time_constant_reproduces_the_unlagged_plant() -> None:
+    actions = np.random.default_rng(5).uniform([0.0, -1.0], [1.0, 1.0], size=(20, 2))
+    plain = rollout(make(), {"episode_seed": 6, **HIGH_HOVER}, actions)
+    nearly = rollout(make(lagged(1e-9)), {"episode_seed": 6, **HIGH_HOVER}, actions)
+    assert np.array_equal(plain, nearly)
+
+
+def test_step_response_matches_first_order_lag() -> None:
+    tau, dt = 0.4, 0.05
+    env = make(lagged(tau))
+    env.reset(options={"episode_seed": 2, **HIGH_HOVER})
+    hover = env.scenario.vehicle.hover_throttle
+    command = np.array([1.0, 1.0])
+    for k in range(1, 25):
+        info = env.step(command)[4]
+        fraction = 1.0 - np.exp(-k * dt / tau)
+        assert info["action_applied"][0] == pytest.approx(hover + (1.0 - hover) * fraction)
+        assert info["action_applied"][1] == pytest.approx(fraction)
+
+
+def test_lag_follows_recursion_for_changing_commands() -> None:
+    tau, dt = 0.3, 0.05
+    gain = 1.0 - np.exp(-dt / tau)
+    env = make(lagged(tau))
+    env.reset(options={"episode_seed": 2, **HIGH_HOVER})
+    applied = np.array([env.scenario.vehicle.hover_throttle, 0.0])
+    for command in np.random.default_rng(1).uniform([-0.5, -1.5], [1.5, 1.5], size=(40, 2)):
+        info = env.step(command)[4]
+        applied = applied + gain * (np.clip(command, [0.0, -1.0], [1.0, 1.0]) - applied)
+        assert info["action_applied"] == pytest.approx(applied, abs=1e-12)
+
+
+def test_lagged_action_drives_the_plant_and_info_is_a_copy() -> None:
+    env = make(lagged(0.5))
+    env.reset(options={"episode_seed": 2, **HIGH_HOVER})
+    start, scenario = env.state, env.scenario
+    info = env.step(np.array([1.0, 0.0]))[4]
+    timing = env.config.timing
+    expected = simulate_step(
+        start,
+        info["action_applied"],
+        scenario.vehicle,
+        scenario.atmosphere,
+        timing.dt,
+        timing.substeps,
+    )
+    assert np.array_equal(env.state, expected)
+    assert info["action_applied"][0] < 1.0
+    info["action_applied"][:] = 5.0
+    assert env.step(np.array([1.0, 0.0]))[4]["action_applied"][0] < 1.0
+
+
+def test_reset_reinitializes_the_lag_state_to_hover() -> None:
+    env = make(lagged(0.5), vehicle=VehicleParams(max_thrust=4.0))
+    env.reset(options={"episode_seed": 2, **HIGH_HOVER})
+    for _ in range(10):
+        env.step(np.array([1.0, 1.0]))
+    env.reset(options={"episode_seed": 2, **HIGH_HOVER})
+    info = env.step(np.array([1.0, 1.0]))[4]
+    gain = 1.0 - np.exp(-0.05 / 0.5)
+    assert info["action_applied"] == pytest.approx([0.25 + 0.75 * gain, gain])
+
+
+def test_invalid_action_leaves_the_lag_state_untouched() -> None:
+    env = make(lagged(0.5))
+    env.reset(options={"episode_seed": 2, **HIGH_HOVER})
+    with pytest.raises(ValueError, match="action"):
+        env.step([float("nan"), 0.0])
+    reference = make(lagged(0.5))
+    reference.reset(options={"episode_seed": 2, **HIGH_HOVER})
+    first = env.step(np.array([1.0, 1.0]))[4]["action_applied"]
+    assert np.array_equal(first, reference.step(np.array([1.0, 1.0]))[4]["action_applied"])
+
+
+def test_reward_effort_term_uses_the_commanded_action() -> None:
+    env = make(lagged(0.5))
+    env.reset(options=state_option(x=0.4, z=1.5, vx=0.1, vz=-0.2, theta=0.3))
+    command = np.array([0.8, 0.3])
+    reward = env.step(command)[1]
+    assert reward == pytest.approx(expected_shaping(env, command), rel=1e-12)
 
 
 def test_wind_factory_hook_receives_scenario_and_streams() -> None:

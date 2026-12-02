@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -86,6 +87,7 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
         self._state: NDArray[np.float64] | None = None
         self._wind_fn: WindFn | None = None
         self._noise_rng = np.random.default_rng()
+        self._applied = np.zeros(2)
         self._steps = 0
         self._done = False
         self._outcome: str | None = None
@@ -162,6 +164,7 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
         self._scenario = scenario
         self._state = scenario.initial_state_array
         self._noise_rng = rngs["sensor_noise"]
+        self._applied = np.array([scenario.vehicle.hover_throttle, 0.0])
         self._wind_fn = None if self._wind_factory is None else self._wind_factory(scenario, rngs)
         self._steps = 0
         self._done = False
@@ -175,7 +178,8 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
             raise RuntimeError("step() called before reset()")
         if self._done:
             raise RuntimeError("step() called after the episode ended; call reset()")
-        applied = clip_action(action)
+        command = clip_action(action)
+        applied = self._actuate(command)
         timing = self._config.timing
         scenario = self._scenario
         previous = self._state
@@ -193,9 +197,17 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
         terminated = self._outcome in _TERMINAL_OUTCOMES
         truncated = self._outcome == "timeout"
         self._done = terminated or truncated
-        reward = self._reward(self._state, applied, touchdown)
+        reward = self._reward(self._state, command, touchdown)
         info = self._info(applied, touchdown)
         return self._observe(self._state), reward, terminated, truncated, info
+
+    def _actuate(self, command: NDArray[np.float64]) -> NDArray[np.float64]:
+        lag = self._config.actuator.lag_time_constant
+        if not self._config.actuator.enabled:
+            return command
+        gain = -math.expm1(-self._config.timing.dt / lag)
+        self._applied = self._applied + gain * (command - self._applied)
+        return self._applied.copy()
 
     def _classify(
         self, previous: NDArray[np.float64], state: NDArray[np.float64]
@@ -221,7 +233,7 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
     def _reward(
         self,
         state: NDArray[np.float64],
-        applied: NDArray[np.float64],
+        command: NDArray[np.float64],
         touchdown: NDArray[np.float64] | None,
     ) -> float:
         weights, landing = self._config.reward, self._config.landing
@@ -231,7 +243,7 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
             weights.w_x * abs(state[X])
             + weights.w_v * velocity_error
             + weights.w_theta * abs(state[THETA])
-            + weights.w_u * float(np.sum((applied - hover) ** 2))
+            + weights.w_u * float(np.sum((command - hover) ** 2))
             + weights.w_c * self._violates_soft_limit(state)
         )
         reward = -self._config.timing.dt * float(cost)

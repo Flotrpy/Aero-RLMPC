@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from aero_rlmpc.envs import (
+    ActuatorConfig,
     EnvConfig,
     InitialStateBox,
     LandingConfig,
@@ -47,6 +48,7 @@ CONFIG: dict[str, Any] = {
         "failure_penalty": 10.0,
         "touchdown_weight": 1.0,
     },
+    "actuator": {"lag_time_constant": 0.0},
 }
 
 
@@ -63,6 +65,14 @@ def test_defaults_match_specification() -> None:
     assert config.limits == LimitsConfig(0.8, 2.5, 0.5)
     assert config.reference == ReferenceProfile(0.05, 0.3)
     assert config.reward == RewardConfig(1.0, 1.0, 0.5, 0.05, 1.0, 10.0, 10.0, 1.0)
+    assert config.actuator == ActuatorConfig(0.0)
+    assert not config.actuator.enabled
+
+
+def test_actuator_lag_is_enabled_only_when_positive() -> None:
+    assert ActuatorConfig(0.5).enabled
+    assert not ActuatorConfig(0.0).enabled
+    assert ActuatorConfig(1).lag_time_constant == 1.0
 
 
 def test_default_yaml_equals_dataclass_defaults(repo_root: Path) -> None:
@@ -145,6 +155,8 @@ def test_configs_are_frozen() -> None:
         pytest.param(
             lambda: SensorConfig(state_scale=(1.0, 1.0, 1.0, 1.0, 1.0, 0.0)), id="scale-0"
         ),
+        pytest.param(lambda: ActuatorConfig(lag_time_constant=-0.1), id="lag-negative"),
+        pytest.param(lambda: ActuatorConfig(lag_time_constant=math.inf), id="lag-infinite"),
         pytest.param(lambda: RewardConfig(w_x=-1.0), id="weight-negative"),
         pytest.param(lambda: RewardConfig(success_bonus=math.inf), id="bonus-infinite"),
         pytest.param(lambda: EnvConfig(landing=LandingConfig(tilt=0.6)), id="landing-above-soft"),
@@ -174,6 +186,7 @@ def test_dataclass_validation_rejects(build: Callable[[], object]) -> None:
         pytest.param(lambda: SensorConfig(state_scale="abcdef"), id="scale-string"),  # type: ignore[arg-type]
         pytest.param(lambda: SensorConfig(state_scale=1.0), id="scale-scalar"),  # type: ignore[arg-type]
         pytest.param(lambda: RewardConfig(w_x=None), id="weight-none"),  # type: ignore[arg-type]
+        pytest.param(lambda: ActuatorConfig(lag_time_constant="1"), id="lag-string"),  # type: ignore[arg-type]
         pytest.param(lambda: EnvConfig(timing={}), id="section-wrong-type"),  # type: ignore[arg-type]
     ],
 )
@@ -247,6 +260,11 @@ BAD_CONFIGS = [
     pytest.param(_assign("sensors", "state_scale", [1.0] * 5 + ["a"]), id="scale-string-entry"),
     pytest.param(_assign("sensors", "noise_fraction", -0.1), id="negative-noise"),
     pytest.param(_delete("sensors", "state_scale"), id="sensors-missing-scale"),
+    pytest.param(_delete("actuator"), id="missing-actuator"),
+    pytest.param(_delete("actuator", "lag_time_constant"), id="missing-lag"),
+    pytest.param(_assign("actuator", "extra", 1.0), id="unknown-actuator-key"),
+    pytest.param(_assign("actuator", "lag_time_constant", -0.5), id="negative-lag"),
+    pytest.param(_assign("actuator", "lag_time_constant", "0.5"), id="string-lag"),
     pytest.param(_assign("reward", "w_x", -1.0), id="negative-weight"),
     pytest.param(_assign("reward", "failure_penalty", float("inf")), id="infinite-penalty"),
 ]
@@ -261,6 +279,12 @@ def test_from_config_rejects_malformed(mutate: Callable[[dict[str, Any]], None])
 def test_from_config_rejects_non_mapping() -> None:
     with pytest.raises(ConfigError, match="env"):
         env_config_from_config([1.0])  # type: ignore[arg-type]
+
+
+def test_from_config_reads_actuator_lag() -> None:
+    config = env_config_from_config(mutated(_assign("actuator", "lag_time_constant", 0.4)))
+    assert config.actuator == ActuatorConfig(0.4)
+    assert config.actuator.enabled
 
 
 def test_load_from_yaml(tmp_yaml: Callable[..., Path], repo_root: Path) -> None:

@@ -35,3 +35,5 @@ env:
     success_bonus: 10.0
     failure_penalty: 10.0
     touchdown_weight: 1.0
+  actuator:
+    lag_time_constant: 0.0

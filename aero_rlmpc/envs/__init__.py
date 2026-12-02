@@ -1,6 +1,7 @@
 import gymnasium
 
 from aero_rlmpc.envs.config import (
+    ActuatorConfig,
     EnvConfig,
     InitialStateBox,
     LandingConfig,
@@ -42,6 +43,7 @@ register_envs()
 __all__ = [
     "ENV_ID",
     "SPLIT_ATMOSPHERE_PRESET",
+    "ActuatorConfig",
     "DescentEnv",
     "EnvConfig",
     "InitialStateBox",
