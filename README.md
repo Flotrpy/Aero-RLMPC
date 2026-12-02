@@ -19,7 +19,7 @@ Aero-RLMPC is a research project that studies whether a model-based predictive c
 
 ## Project status
 
-Completed: **M0, repository foundation** (packaging, configuration and seeding utilities, seed splits, tests and CI), **M1, synthetic atmosphere** (normalized exponential density with Gaussian anomaly layers, its analytic gradient, and seeded sampling of atmosphere parameters for training and held-out presets), **M2, vehicle dynamics** (normalized vehicle parameters, 2D rigid-body equations of motion with quadratic drag relative to the air, zero-order-hold RK4 integration, analytic Jacobians and an exact ZOH discrete affine linearization), **M3, environment** (Gymnasium environment `AeroRLMPC/Descent-v0` with seeded scenarios, sensor noise, soft-landing and failure outcomes, touchdown interpolation and the shaped reward), **M4, disturbances and uncertainty** (power-law shear, Ornstein–Uhlenbeck turbulence, 1−cosine gusts, wind levels and vehicle-parameter randomization per split, optional actuator lag, and identical disturbance realizations for every controller at a given episode seed), **M5, baseline controller C1** (common controller interface, cascaded PD/PID with gravity feedforward, episode rollouts, and gains frozen by a documented grid search on calm conditions using validation seeds) and **M6, MPC-inspired controller C2** (one DPP-compliant CVXPY quadratic program per step on a nominal linearization, solved with Clarabel, with a DARE terminal cost, soft tilt and altitude limits, a shifted-plan then baseline fallback chain, sanity-tuned weights and a recorded timing benchmark). Standalone PPO comes next.
+Completed: **M0, repository foundation** (packaging, configuration and seeding utilities, seed splits, tests and CI), **M1, synthetic atmosphere** (normalized exponential density with Gaussian anomaly layers, its analytic gradient, and seeded sampling of atmosphere parameters for training and held-out presets), **M2, vehicle dynamics** (normalized vehicle parameters, 2D rigid-body equations of motion with quadratic drag relative to the air, zero-order-hold RK4 integration, analytic Jacobians and an exact ZOH discrete affine linearization), **M3, environment** (Gymnasium environment `AeroRLMPC/Descent-v0` with seeded scenarios, sensor noise, soft-landing and failure outcomes, touchdown interpolation and the shaped reward), **M4, disturbances and uncertainty** (power-law shear, Ornstein–Uhlenbeck turbulence, 1−cosine gusts, wind levels and vehicle-parameter randomization per split, optional actuator lag, and identical disturbance realizations for every controller at a given episode seed), **M5, baseline controller C1** (common controller interface, cascaded PD/PID with gravity feedforward, episode rollouts, and gains frozen by a documented grid search on calm conditions using validation seeds) and **M6, MPC-inspired controller C2** (one DPP-compliant CVXPY quadratic program per step on a nominal linearization, solved with Clarabel, with a DARE terminal cost, soft tilt and altitude limits, a shifted-plan then baseline fallback chain, sanity-tuned weights and a recorded timing benchmark). **M7, standalone PPO C3** (Stable-Baselines3 PPO with action rescaling, observation normalization, training seeds disjoint from every evaluation split, checkpoints, run manifests, resumable training, a training CLI and a throughput benchmark) is also complete. The hybrid controller comes next.
 
 Planned milestones: atmosphere (M1), dynamics (M2), Gymnasium environment (M3), disturbances and uncertainty (M4), baseline controller (M5), MPC-inspired controller (M6), standalone PPO (M7), hybrid controller (M8), evaluation and statistics (M9), experiments (M10), visualization and dashboard (M11), documentation and paper (M12), hardening and release (M13). Details are in [docs/SPECIFICATION.md](docs/SPECIFICATION.md).
 
@@ -111,15 +111,16 @@ Aero-RLMPC/
 ├── aero_rlmpc/
 │   ├── __init__.py
 │   ├── controllers/      base.py · baseline.py · tuning.py · mpc.py · mpc_config.py · mpc_problem.py · mpc_tuning.py · mpc_benchmark.py
-│   ├── evaluation/       rollout.py
+│   ├── evaluation/       rollout.py · manifest.py
+│   ├── training/         config.py · envs.py · callbacks.py · checkpoints.py · train.py · throughput.py
 │   ├── atmosphere/       density.py · sampling.py · wind.py · turbulence.py · gusts.py · wind_model.py · wind_sampling.py
 │   ├── dynamics/         params.py · model.py · integrators.py · linearize.py · randomization.py
 │   ├── envs/             config.py · sensors.py · scenarios.py · descent_env.py
 │   └── utils/            config.py · seeding.py · splits.py · _validation.py
-├── configs/controllers/  baseline.yaml · mpc.yaml
+├── configs/controllers/  baseline.yaml · mpc.yaml · ppo.yaml
 ├── configs/env/          atmosphere.yaml · default.yaml · splits.yaml · vehicle.yaml · vehicle_randomization.yaml · wind.yaml
-├── results/              summaries/ (baseline_tuning.csv · mpc_tuning.csv) · benchmarks/ (mpc_timing.json)
-├── scripts/              tune_baseline.py · tune_mpc.py · benchmark_mpc.py
+├── results/              summaries/ (baseline_tuning.csv · mpc_tuning.csv) · benchmarks/ (mpc_timing.json · throughput.json)
+├── scripts/              tune_baseline.py · tune_mpc.py · benchmark_mpc.py · train.py · benchmark_throughput.py
 ├── docs/                 SPECIFICATION.md · COMMIT_PROGRESS.md
 ├── tests/                conftest.py · unit/ · integration/
 ├── LICENSE

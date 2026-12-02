@@ -5,8 +5,8 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 57 |
-| Latest completed milestone | M6, MPC-inspired C2 (local checks passed on Python 3.11, 3.12 and 3.13) |
+| Total meaningful commits completed | 66 |
+| Latest completed milestone | M7, Standalone PPO C3 (local checks passed on Python 3.11, 3.12 and 3.13) |
 | Date of latest recorded milestone (EST) | 2026-12-02 |
 
 ## Commits per milestone
@@ -22,14 +22,14 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M4 | Disturbances and uncertainty | 20 | 12 |
 | M5 | Baseline (C1) | 12 | 6 |
 | M6 | MPC-inspired (C2) | 32 | 8 |
-| M7 | Standalone PPO (C3) | 24 | 0 |
+| M7 | Standalone PPO (C3) | 24 | 9 |
 | M8 | Hybrid (C4) | 24 | 0 |
 | M9 | Evaluation and statistics | 28 | 0 |
 | M10 | Experiments | 24 | 0 |
 | M11 | Visualization and dashboard | 24 | 0 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **57** |
+| | **Total** | **300** | **66** |
 
 ## M0 commits
 
@@ -113,16 +113,29 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 7. `feat: add MPC timing benchmark script and recorded results`
 8. `docs: document MPC milestone and altitude-floor decision`
 
+## M7 commits
+
+1. `feat: add PPO training configuration`
+2. `feat: add training environments with action rescaling and seeds`
+3. `feat: add run manifest with provenance metadata`
+4. `feat: add checkpoint and validation callbacks`
+5. `feat: add resumable PPO training entry point`
+6. `feat: add standalone PPO controller`
+7. `feat: add training CLI script`
+8. `feat: add throughput benchmark and runtime estimate`
+9. `docs: document PPO milestone in README and tracker`
+
 ## CI status
 
 - M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
 - M3 (`9b35ad4`): failed on the two Windows jobs. Two tests read YAML files with the platform default encoding (cp1252 on Windows) and misread the `§` character. Fixed in `fix: read and write test files with explicit UTF-8 encoding`, and CI now sets `PYTHONWARNDEFAULTENCODING=1` so any implicit encoding fails on every platform.
-- `cbb3ba6` (encoding fix): passed on all four jobs.
+- `cbb3ba6` (encoding fix), M5 (`048a05a`): passed on all four jobs.
 - Later pushes are checked when GitHub reports their runs.
 
 ## Remaining work
 
-- M7 (Standalone PPO C3) is next: Stable-Baselines3 PPO pipeline, callbacks, checkpoints, resumable training and a training-throughput benchmark, with tests.
+- M8 (Hybrid C4) is next: residual action wrapper around the MPC-inspired controller, zero-initialized bounded residual, hybrid training and C4 throughput, with tests.
+- M10 pilot: PPO with the default settings showed an unstable learning signal in a 150k-step calm check (validation success peaked at 0.9 and ended at 0.0). The pilot must decide, on validation seeds only, on learning-rate schedule, clip range and reward normalization before the main runs.
 - Compute budget: C2 runs at about 180 environment steps per second on one process (`results/benchmarks/mpc_timing.json`), which bounds C4 training throughput. The M7/M10 throughput benchmark decides the target-vs-fallback budget (spec §7).
 - M10 pilot: revisit the C1 tuning protocol. Success is saturated on calm conditions, so the tie-break selects the least aggressive gains; the pilot should decide, on validation seeds only, whether C1 is re-tuned with disturbances on before the main experiments.
 - Milestones M7 to M13 have not started.
