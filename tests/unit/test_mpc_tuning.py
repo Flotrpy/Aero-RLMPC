@@ -323,3 +323,18 @@ def test_script_default_paths_point_into_the_repository(
     assert arguments.results == repo_root / "results" / "summaries" / "mpc_tuning.csv"
     assert arguments.episodes == 50
     assert arguments.candidates == "sanity"
+
+
+def test_shipped_results_agree_with_the_frozen_weights(repo_root: Path) -> None:
+    config = load_mpc_config(repo_root / "configs" / "controllers" / "mpc.yaml")
+    with open(repo_root / "results" / "summaries" / "mpc_tuning.csv", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    best = rows[0]
+    assert best["rank"] == "1"
+    assert best["name"] == config.provenance["selected"]
+    assert len(rows) == config.provenance["n_candidates"]
+    assert {int(row["n_episodes"]) for row in rows} == {config.provenance["n_episodes"]}
+    columns = ("q_x", "q_z", "q_vx", "q_vz", "q_theta", "q_omega")
+    assert tuple(float(best[key]) for key in columns) == config.q
+    assert float(best["altitude_floor"]) == config.altitude_floor
+    assert float(best["success_rate"]) == config.provenance["selected_score"]["success_rate"]

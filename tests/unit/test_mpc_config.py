@@ -8,12 +8,14 @@ from typing import Any
 
 import pytest
 
+from aero_rlmpc.controllers import BaselineGains, MPCController
 from aero_rlmpc.controllers.mpc_config import (
     MPCConfig,
     load_mpc_config,
     mpc_config_from_config,
     mpc_config_to_mapping,
 )
+from aero_rlmpc.envs import EnvConfig
 from aero_rlmpc.utils import ConfigError
 
 CONFIG: dict[str, Any] = {
@@ -201,9 +203,26 @@ def test_load_mpc_config_requires_the_mpc_section(tmp_yaml: Callable[..., Path])
         load_mpc_config(tmp_yaml("other: 1\n"))
 
 
-def test_shipped_config_loads_with_header(repo_root: Path) -> None:
+def test_shipped_config_loads_and_fits_the_default_environment(repo_root: Path) -> None:
     path = repo_root / "configs" / "controllers" / "mpc.yaml"
     with open(path, encoding="utf-8") as handle:
-        assert handle.readline().startswith("# Provisional normalized toy weights;")
+        first_line = handle.readline().rstrip("\n")
+    assert first_line == (
+        "# Provisional normalized toy weights; tuned in simulation only. "
+        "See docs/SPECIFICATION.md §5.5."
+    )
     config = load_mpc_config(path)
     assert config.horizon == 20
+    assert config.altitude_floor == -0.05
+    MPCController.from_config(config, EnvConfig(), BaselineGains())
+
+
+def test_shipped_provenance_uses_validation_seeds_only(repo_root: Path) -> None:
+    provenance = load_mpc_config(repo_root / "configs" / "controllers" / "mpc.yaml").provenance
+    assert provenance["conditions_split"] == "calm_nominal"
+    assert provenance["seed_split"] == "validation"
+    assert 50000 <= provenance["seed_first"] <= provenance["seed_last"] < 50050
+    assert provenance["n_episodes"] == provenance["seed_last"] - provenance["seed_first"] + 1
+    assert provenance["selected"] in provenance["candidates"]
+    assert provenance["n_candidates"] == len(provenance["candidates"])
+    assert provenance["selected_score"]["success_rate"] > 0.0
