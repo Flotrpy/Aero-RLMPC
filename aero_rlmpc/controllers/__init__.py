@@ -5,13 +5,19 @@ from aero_rlmpc.controllers.baseline import (
     baseline_gains_from_config,
     load_baseline_gains,
 )
+from aero_rlmpc.controllers.mpc_config import MPCConfig, load_mpc_config, mpc_config_from_config
+from aero_rlmpc.controllers.mpc_problem import horizon_reference
 
 __all__ = [
     "OBSERVATION_DIM",
     "BaselineController",
     "BaselineGains",
     "Controller",
+    "MPCConfig",
     "as_observation",
     "baseline_gains_from_config",
+    "horizon_reference",
     "load_baseline_gains",
+    "load_mpc_config",
+    "mpc_config_from_config",
 ]

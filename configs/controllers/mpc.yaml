@@ -1,0 +1,14 @@
+# Provisional normalized toy weights; tuned in simulation only. See docs/SPECIFICATION.md §5.5.
+mpc:
+  horizon: 20
+  warm_start: true
+  weights:
+    q: [4.0, 1.0, 2.0, 4.0, 4.0, 0.2]
+    r: [0.1, 0.1]
+    r_delta: [0.2, 0.2]
+    slack: 1000.0
+  solver:
+    max_iter: 200
+    tol_gap_abs: 1.0e-8
+    tol_gap_rel: 1.0e-8
+    tol_feas: 1.0e-8
