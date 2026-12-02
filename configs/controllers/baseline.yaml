@@ -1,14 +1,41 @@
 # Provisional normalized toy gains; tuned in simulation only. See docs/SPECIFICATION.md §6.1.
 baseline:
   gains:
-    kp_x: 0.4
-    kd_x: 1.0
+    kp_x: 0.15
+    kd_x: 0.6
     max_tilt_command: 0.3
-    kp_v: 2.0
-    ki_v: 0.5
+    kp_v: 1.0
+    ki_v: 0.1
     integral_limit: 0.5
     kp_theta: 8.0
     kd_theta: 4.0
   provenance:
-    method: initial_guess
-    note: untuned placeholder values chosen by reasoning; replaced by the tuning script output
+    method: grid_search
+    grid:
+      kp_x:
+      - 0.15
+      - 0.25
+      - 0.35
+      kd_x:
+      - 0.6
+      - 0.9
+      kp_v:
+      - 1.0
+      - 1.5
+      - 2.0
+      ki_v:
+      - 0.1
+      - 0.25
+    n_grid_points: 36
+    conditions_split: calm_nominal
+    seed_split: validation
+    seed_first: 50000
+    seed_last: 50049
+    n_episodes: 50
+    selection_rule: highest success rate; ties broken by lower mean touchdown speed
+      among successes (compared to 3 decimals), then lower mean control effort
+    selected_score:
+      success_rate: 1.0
+      mean_touchdown_speed: 0.03147685528018845
+      mean_control_effort: 0.29295929644263197
+    date: '2026-12-02'
