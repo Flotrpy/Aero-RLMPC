@@ -1,0 +1,135 @@
+# Aero-RLMPC
+
+[![CI](https://github.com/Flotrpy/Aero-RLMPC/actions/workflows/ci.yml/badge.svg)](https://github.com/Flotrpy/Aero-RLMPC/actions/workflows/ci.yml)
+
+Aero-RLMPC is a research project that studies whether a model-based predictive controller combined with a residual reinforcement-learning policy can improve robustness and consistency in a simulated 2D descent task. Four controllers are compared on identical, paired test conditions: a cascaded PD/PID baseline, an MPC-inspired controller, a standalone PPO policy, and a hybrid that adds a bounded PPO residual to the MPC action.
+
+> **Educational and non-operational.** This project uses normalized toy physics and a synthetic atmosphere. It is a simulation study for learning and research purposes only. It is not flight-control guidance, is not validated against any real vehicle, and must not be used to control, design or certify any real system.
+
+## Research question
+
+> **"Can combining a model-based predictive controller with a residual reinforcement-learning policy improve robustness and consistency in a simulated descent environment under uncertain atmospheric conditions?"**
+
+## Controllers
+
+1. **Baseline (C1):** cascaded PD/PID controller.
+2. **MPC-inspired (C2):** linearized quadratic program on a nominal model, solved with CVXPY and Clarabel.
+3. **PPO (C3):** standalone Proximal Policy Optimization policy (Stable-Baselines3, PyTorch CPU).
+4. **Hybrid (C4):** `u = clip(u_MPC + beta * a_RL)`, a bounded residual PPO policy on top of the MPC action.
+
+## Project status
+
+Current milestone: **M0, repository foundation** (packaging, configuration and seeding utilities, seed splits, tests and CI). No physics, environment or controller code exists yet.
+
+Planned milestones: atmosphere (M1), dynamics (M2), Gymnasium environment (M3), disturbances and uncertainty (M4), baseline controller (M5), MPC-inspired controller (M6), standalone PPO (M7), hybrid controller (M8), evaluation and statistics (M9), experiments (M10), visualization and dashboard (M11), documentation and paper (M12), hardening and release (M13). Details are in [docs/SPECIFICATION.md](docs/SPECIFICATION.md).
+
+## Requirements
+
+- Python 3.11 or 3.12
+- Git 2.29 or newer (the repository uses SHA-256 object IDs, which older Git versions cannot clone)
+
+## Setup on Windows (PowerShell)
+
+Clone the repository and enter it:
+
+```powershell
+git clone https://github.com/Flotrpy/Aero-RLMPC.git
+```
+
+```powershell
+Set-Location Aero-RLMPC
+```
+
+Create and activate a virtual environment. If activation is blocked, run the `Set-ExecutionPolicy` line once.
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+```powershell
+py -3.11 -m venv .venv
+```
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Install the dependencies, with the CPU-only PyTorch build first:
+
+```powershell
+python -m pip install --upgrade pip
+```
+
+```powershell
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+```powershell
+pip install -r requirements-dev.txt
+```
+
+```powershell
+pip install -e . --no-deps
+```
+
+Run the checks:
+
+```powershell
+ruff check .
+```
+
+```powershell
+ruff format --check .
+```
+
+```powershell
+pytest -m "not slow"
+```
+
+## Setup on Linux and macOS
+
+```bash
+git clone https://github.com/Flotrpy/Aero-RLMPC.git
+cd Aero-RLMPC
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-dev.txt
+pip install -e . --no-deps
+ruff check . && ruff format --check .
+pytest -m "not slow"
+```
+
+On macOS, the default PyPI `torch` wheel is CPU-only, so `pip install torch` without the index URL is sufficient.
+
+## Repository layout
+
+```
+Aero-RLMPC/
+├── .github/workflows/ci.yml
+├── aero_rlmpc/
+│   ├── __init__.py
+│   └── utils/            config.py · seeding.py · splits.py
+├── configs/env/          splits.yaml
+├── docs/                 SPECIFICATION.md · COMMIT_PROGRESS.md
+├── tests/                conftest.py · unit/
+├── LICENSE
+├── README.md
+├── pyproject.toml
+├── requirements.txt
+└── requirements-dev.txt
+```
+
+## Documentation
+
+- [Technical specification](docs/SPECIFICATION.md)
+- [Commit progress](docs/COMMIT_PROGRESS.md)
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+## Author
+
+Affan Shaik
