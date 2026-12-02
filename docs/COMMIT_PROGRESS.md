@@ -5,8 +5,8 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 10 |
-| Latest completed milestone | M0, Foundation (local checks passed; first GitHub Actions run pending push) |
+| Total meaningful commits completed | 16 |
+| Latest completed milestone | M1, Atmosphere (local checks passed; GitHub Actions has not yet produced a run for this repository) |
 | Date of latest recorded milestone (EST) | 2026-12-02 |
 
 ## Commits per milestone
@@ -16,7 +16,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | Milestone | Name | Planned (estimate) | Completed |
 |---|---|---|---|
 | M0 | Foundation | 14 | 10 |
-| M1 | Atmosphere | 20 | 0 |
+| M1 | Atmosphere | 20 | 6 |
 | M2 | Dynamics | 20 | 0 |
 | M3 | Environment | 24 | 0 |
 | M4 | Disturbances and uncertainty | 20 | 0 |
@@ -29,7 +29,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M11 | Visualization and dashboard | 24 | 0 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **10** |
+| | **Total** | **300** | **16** |
 
 ## M0 commits
 
@@ -46,11 +46,22 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 
 M0 finished with 10 commits against an estimate of 14. Estimates are not quotas, and no work was split to reach them.
 
+## M1 commits
+
+1. `feat: add normalized exponential density profile`
+2. `feat: add Gaussian anomaly layers to density profile`
+3. `feat: add analytic density gradient`
+4. `feat: add relative-range atmosphere parameter sampling`
+5. `feat: add atmosphere presets and YAML config builders`
+6. `docs: document atmosphere milestone in README and commit tracker`
+
+M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, and no work was split to reach them.
+
 ## Remaining work
 
-- Confirm the first GitHub Actions run is green on all four matrix jobs once M0 is pushed.
-- M1 (Atmosphere) is next: normalized density profile, anomaly layers and parameter sampling, with tests.
-- Milestones M2 to M13 have not started.
+- GitHub Actions has not produced any run since the M0 push, although the workflow is registered and active. The repository's Actions settings need checking before CI can be counted as green.
+- M2 (Dynamics) is next: normalized 2D rigid-body model, RK4 integration, analytic Jacobians and zero-order-hold discretization, with tests.
+- Milestones M3 to M13 have not started.
 
 ## Counting rules
 
