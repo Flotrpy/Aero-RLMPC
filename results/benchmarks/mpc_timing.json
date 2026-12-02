@@ -1,0 +1,44 @@
+{
+  "controller": "mpc_inspired_c2",
+  "date": "2026-12-02",
+  "conditions_split": "calm_nominal",
+  "seed_split": "validation",
+  "seed_first": 50000,
+  "seed_last": 50004,
+  "episodes": 5,
+  "steps": 1187,
+  "horizon": 20,
+  "solver": "CLARABEL",
+  "outcomes": {
+    "success": 5
+  },
+  "solve_time_seconds": {
+    "mean": 0.004781422030326843,
+    "median": 0.004351389000476047,
+    "p95": 0.006323699899894564,
+    "max": 0.04552838699964923
+  },
+  "fallback_counts": {
+    "none": 1187
+  },
+  "status_counts": {
+    "optimal": 1187
+  },
+  "wall_time_seconds": 6.563498796000204,
+  "env_steps_per_second": 180.8486657639608,
+  "platform": {
+    "python": "3.12.3",
+    "implementation": "CPython",
+    "platform": "Linux-6.18.44-fc-v1098-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "cpu_count": 4,
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "cvxpy": "1.9.4",
+      "clarabel": "0.11.1",
+      "gymnasium": "1.4.0"
+    }
+  }
+}
