@@ -4,6 +4,7 @@ import dataclasses
 from pathlib import Path
 from typing import Any
 
+import gymnasium as gym
 import numpy as np
 import pytest
 from gymnasium import spaces
@@ -14,6 +15,7 @@ from hypothesis import strategies as st
 from aero_rlmpc.atmosphere import AtmosphereParams, AtmosphereSampling, load_atmosphere_presets
 from aero_rlmpc.dynamics import VehicleParams, simulate_step
 from aero_rlmpc.envs import (
+    ENV_ID,
     DescentEnv,
     EnvConfig,
     LimitsConfig,
@@ -22,6 +24,7 @@ from aero_rlmpc.envs import (
     default_config_dir,
     descent_env,
     make_env,
+    register_envs,
 )
 from aero_rlmpc.envs.descent_env import touchdown_state
 
@@ -787,3 +790,63 @@ def test_no_touchdown_term_without_ground_contact() -> None:
     with_term, _ = one_step_reward(with_reward(touchdown_weight=5.0), options)
     without, _ = one_step_reward(with_reward(touchdown_weight=0.0), options)
     assert with_term == without
+
+
+def test_environment_is_registered_with_gymnasium() -> None:
+    assert ENV_ID == "AeroRLMPC/Descent-v0"
+    assert ENV_ID in gym.registry
+    assert gym.registry[ENV_ID].entry_point == "aero_rlmpc.envs.descent_env:make_env"
+
+
+def test_register_envs_is_idempotent() -> None:
+    before = gym.registry[ENV_ID]
+    register_envs()
+    register_envs()
+    assert gym.registry[ENV_ID] is before
+
+
+def test_gymnasium_make_builds_a_working_environment() -> None:
+    env = gym.make(ENV_ID)
+    observation, info = env.reset(seed=0)
+    assert observation.shape == (7,)
+    assert np.all(np.isfinite(observation))
+    assert info["split"] == "train"
+    assert isinstance(env.unwrapped, DescentEnv)
+    observation, reward, terminated, truncated, info = env.step(env.action_space.sample())
+    assert observation.shape == (7,)
+    assert np.isfinite(reward)
+    assert (terminated, truncated) == (False, False)
+    env.close()
+
+
+def test_gymnasium_make_forwards_split() -> None:
+    env = gym.make(ENV_ID, split="calm_nominal")
+    _, info = env.reset(seed=0)
+    assert info["split"] == "calm_nominal"
+    assert env.unwrapped.scenario.atmosphere == AtmosphereParams()
+
+
+def test_gymnasium_make_runs_a_full_episode() -> None:
+    env = gym.make(ENV_ID, split="validation")
+    env.reset(seed=1)
+    done = False
+    steps = 0
+    while not done:
+        _, _, terminated, truncated, info = env.step(np.array([0.5, 0.0]))
+        done = terminated or truncated
+        steps += 1
+    assert info["outcome"] in {
+        "success",
+        "hard_touchdown",
+        "tilt_limit",
+        "out_of_bounds",
+        "timeout",
+    }
+    assert steps <= 400
+
+
+@pytest.mark.filterwarnings(
+    r"ignore:.*Box observation space (minimum|maximum) value is.*:UserWarning"
+)
+def test_registered_environment_passes_env_checker_with_spec() -> None:
+    check_env(gym.make(ENV_ID).unwrapped)

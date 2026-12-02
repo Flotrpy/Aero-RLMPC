@@ -1,3 +1,5 @@
+import gymnasium
+
 from aero_rlmpc.envs.config import (
     EnvConfig,
     InitialStateBox,
@@ -27,7 +29,18 @@ from aero_rlmpc.envs.scenarios import (
 )
 from aero_rlmpc.envs.sensors import SensorModel
 
+ENV_ID = "AeroRLMPC/Descent-v0"
+
+
+def register_envs() -> None:
+    if ENV_ID not in gymnasium.registry:
+        gymnasium.register(id=ENV_ID, entry_point="aero_rlmpc.envs.descent_env:make_env")
+
+
+register_envs()
+
 __all__ = [
+    "ENV_ID",
     "SPLIT_ATMOSPHERE_PRESET",
     "DescentEnv",
     "EnvConfig",
@@ -47,6 +60,7 @@ __all__ = [
     "env_config_from_config",
     "load_env_config",
     "make_env",
+    "register_envs",
     "resolve_atmosphere_preset",
     "sample_initial_state",
     "split_episode_seeds",
