@@ -10,6 +10,7 @@ import aero_rlmpc.controllers
 import aero_rlmpc.dynamics
 import aero_rlmpc.envs
 import aero_rlmpc.evaluation
+import aero_rlmpc.training
 import aero_rlmpc.utils
 
 
@@ -32,6 +33,7 @@ def test_public_api() -> None:
         aero_rlmpc.envs,
         aero_rlmpc.controllers,
         aero_rlmpc.evaluation,
+        aero_rlmpc.training,
     ],
 )
 def test_subpackage_exports_exist(module: ModuleType) -> None:
