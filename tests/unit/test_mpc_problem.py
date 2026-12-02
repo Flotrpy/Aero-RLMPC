@@ -4,9 +4,13 @@ import math
 
 import numpy as np
 import pytest
+from scipy.linalg import LinAlgError
 
-from aero_rlmpc.controllers.mpc_problem import horizon_reference
-from aero_rlmpc.dynamics import OMEGA, THETA, VX, VZ, X, Z
+from aero_rlmpc.atmosphere import AtmosphereParams
+from aero_rlmpc.controllers import mpc_problem
+from aero_rlmpc.controllers.mpc_config import MPCConfig
+from aero_rlmpc.controllers.mpc_problem import horizon_reference, terminal_cost
+from aero_rlmpc.dynamics import OMEGA, THETA, VX, VZ, VehicleParams, X, Z, linearize_discrete
 from aero_rlmpc.envs import ReferenceProfile
 
 PROFILE = ReferenceProfile(v_min=0.05, kappa=0.3)
@@ -79,3 +83,58 @@ def test_reference_validation(kwargs: dict[str, object], error: type[Exception])
     arguments.update(kwargs)
     with pytest.raises(error):
         horizon_reference(**arguments)  # type: ignore[arg-type]
+
+
+def test_terminal_cost_is_symmetric_positive_definite() -> None:
+    cost = terminal_cost(MPCConfig(), VehicleParams(), AtmosphereParams(), DT)
+    assert cost.shape == (6, 6)
+    np.testing.assert_allclose(cost, cost.T, atol=1e-12)
+    assert np.linalg.eigvalsh(cost)[0] > 0.0
+
+
+def test_terminal_cost_solves_the_riccati_equation() -> None:
+    config, vehicle = MPCConfig(), VehicleParams()
+    cost = terminal_cost(config, vehicle, AtmosphereParams(), DT)
+    state = np.zeros(6)
+    state[Z] = 1.0
+    model = linearize_discrete(
+        state, [vehicle.hover_throttle, 0.0], vehicle, AtmosphereParams(), DT
+    )
+    q, r = np.diag(config.q), np.diag(config.r)
+    gain = np.linalg.solve(r + model.B.T @ cost @ model.B, model.B.T @ cost @ model.A)
+    closed = model.A - model.B @ gain
+    residual = model.A.T @ cost @ closed + q
+    np.testing.assert_allclose(cost, residual, atol=1e-8 * np.max(np.abs(cost)))
+    assert np.max(np.abs(np.linalg.eigvals(closed))) < 1.0
+
+
+def test_terminal_cost_grows_with_the_state_weights() -> None:
+    base = terminal_cost(MPCConfig(), VehicleParams(), AtmosphereParams(), DT)
+    heavy = terminal_cost(
+        MPCConfig(q=(40.0, 10.0, 20.0, 40.0, 40.0, 2.0)), VehicleParams(), AtmosphereParams(), DT
+    )
+    assert np.linalg.eigvalsh(heavy - base)[0] > 0.0
+
+
+def test_terminal_cost_reports_riccati_failures(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        raise LinAlgError("no stabilizing solution")
+
+    monkeypatch.setattr(mpc_problem, "solve_discrete_are", fail)
+    with pytest.raises(ValueError, match="terminal cost DARE failed"):
+        terminal_cost(MPCConfig(), VehicleParams(), AtmosphereParams(), DT)
+
+
+@pytest.mark.parametrize("bad", [np.full((6, 6), np.nan), -np.eye(6)])
+def test_terminal_cost_rejects_invalid_solutions(
+    monkeypatch: pytest.MonkeyPatch, bad: np.ndarray
+) -> None:
+    monkeypatch.setattr(mpc_problem, "solve_discrete_are", lambda *args, **kwargs: bad)
+    with pytest.raises(ValueError, match="non-finite or indefinite"):
+        terminal_cost(MPCConfig(), VehicleParams(), AtmosphereParams(), DT)
+
+
+def test_terminal_cost_vanishes_without_state_weights() -> None:
+    config = MPCConfig(q=(0.0,) * 6)
+    cost = terminal_cost(config, VehicleParams(), AtmosphereParams(), DT)
+    assert np.allclose(cost, 0.0, atol=1e-9)
