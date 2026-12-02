@@ -1,7 +1,11 @@
 import tomllib
 from pathlib import Path
+from types import ModuleType
+
+import pytest
 
 import aero_rlmpc
+import aero_rlmpc.atmosphere
 import aero_rlmpc.utils
 
 
@@ -13,5 +17,9 @@ def test_version_matches_pyproject(repo_root: Path) -> None:
 
 def test_public_api() -> None:
     assert aero_rlmpc.__all__ == ["__version__"]
-    for name in aero_rlmpc.utils.__all__:
-        assert hasattr(aero_rlmpc.utils, name)
+
+
+@pytest.mark.parametrize("module", [aero_rlmpc.utils, aero_rlmpc.atmosphere])
+def test_subpackage_exports_exist(module: ModuleType) -> None:
+    for name in module.__all__:
+        assert hasattr(module, name)
