@@ -5,7 +5,7 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 41 |
+| Total meaningful commits completed | 43 |
 | Latest completed milestone | M4, Disturbances and uncertainty (local checks passed on Python 3.11, 3.12 and 3.13) |
 | Date of latest recorded milestone (EST) | 2026-12-02 |
 
@@ -19,7 +19,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M1 | Atmosphere | 20 | 6 |
 | M2 | Dynamics | 20 | 7 |
 | M3 | Environment | 24 | 8 |
-| M4 | Disturbances and uncertainty | 20 | 10 |
+| M4 | Disturbances and uncertainty | 20 | 12 |
 | M5 | Baseline (C1) | 12 | 0 |
 | M6 | MPC-inspired (C2) | 32 | 0 |
 | M7 | Standalone PPO (C3) | 24 | 0 |
@@ -29,7 +29,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M11 | Visualization and dashboard | 24 | 0 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **41** |
+| | **Total** | **300** | **43** |
 
 ## M0 commits
 
@@ -90,10 +90,13 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 8. `feat: sample wind level and vehicle parameters in scenarios`
 9. `feat: wire wind and parameter randomization into environment splits`
 10. `docs: document disturbance milestone in README and tracker`
+11. `fix: read and write test files with explicit UTF-8 encoding`
+12. `ci: fail tests on implicit default text encoding`
 
 ## CI status
 
 - M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
+- M3 (`9b35ad4`): failed on the two Windows jobs. Two tests read YAML files with the platform default encoding (cp1252 on Windows) and misread the `§` character. Fixed in `fix: read and write test files with explicit UTF-8 encoding`, and CI now sets `PYTHONWARNDEFAULTENCODING=1` so any implicit encoding fails on every platform.
 - Later pushes are checked when GitHub reports their runs.
 
 ## Remaining work

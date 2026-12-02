@@ -51,6 +51,8 @@ jobs:
         run: python -c "import aero_rlmpc; print(aero_rlmpc.__version__)"
 
       - name: Tests
+        env:
+          PYTHONWARNDEFAULTENCODING: "1"
         run: pytest -m "not slow" --cov=aero_rlmpc --cov-report=xml --cov-report=term
 
       - name: Upload coverage report
