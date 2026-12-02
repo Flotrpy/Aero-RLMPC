@@ -5,8 +5,8 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 31 |
-| Latest completed milestone | M3, Environment (local checks passed on Python 3.11, 3.12 and 3.13) |
+| Total meaningful commits completed | 41 |
+| Latest completed milestone | M4, Disturbances and uncertainty (local checks passed on Python 3.11, 3.12 and 3.13) |
 | Date of latest recorded milestone (EST) | 2026-12-02 |
 
 ## Commits per milestone
@@ -19,7 +19,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M1 | Atmosphere | 20 | 6 |
 | M2 | Dynamics | 20 | 7 |
 | M3 | Environment | 24 | 8 |
-| M4 | Disturbances and uncertainty | 20 | 0 |
+| M4 | Disturbances and uncertainty | 20 | 10 |
 | M5 | Baseline (C1) | 12 | 0 |
 | M6 | MPC-inspired (C2) | 32 | 0 |
 | M7 | Standalone PPO (C3) | 24 | 0 |
@@ -29,7 +29,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M11 | Visualization and dashboard | 24 | 0 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **31** |
+| | **Total** | **300** | **41** |
 
 ## M0 commits
 
@@ -78,15 +78,28 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 7. `feat: register descent environment with Gymnasium`
 8. `docs: document environment milestone in README and tracker`
 
+## M4 commits
+
+1. `feat: add power-law wind shear`
+2. `feat: add Ornstein-Uhlenbeck turbulence process`
+3. `feat: add 1-cosine discrete gust model`
+4. `feat: add zero-order-hold wind model`
+5. `feat: add wind levels, split mapping and seeded sampling`
+6. `feat: add vehicle parameter randomization presets`
+7. `feat: add optional first-order actuator lag`
+8. `feat: sample wind level and vehicle parameters in scenarios`
+9. `feat: wire wind and parameter randomization into environment splits`
+10. `docs: document disturbance milestone in README and tracker`
+
 ## CI status
 
-- M0 (`80950d5`) and M1 (`172a735`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
+- M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
 - Later pushes are checked when GitHub reports their runs.
 
 ## Remaining work
 
-- M4 (Disturbances and uncertainty) is next: power-law shear, Ornstein–Uhlenbeck turbulence, 1−cosine gusts, wind levels per split and vehicle-parameter randomization, with statistical tests.
-- Milestones M5 to M13 have not started.
+- M5 (Baseline C1) is next: cascaded PD/PID controller, gain-tuning script on calm-nominal seeds, frozen gains, with tests.
+- Milestones M6 to M13 have not started.
 
 ## Counting rules
 
