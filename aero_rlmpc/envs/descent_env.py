@@ -41,6 +41,7 @@ WindFactory = Callable[[Scenario, Mapping[str, np.random.Generator]], WindFn | N
 _OPTION_KEYS = ("episode_seed", "split", "initial_state")
 _TERMINAL_OUTCOMES = frozenset({"success", "hard_touchdown", "tilt_limit", "out_of_bounds"})
 _TIME_TOLERANCE = 1e-9
+_TOUCHDOWN_CAP = 10.0
 
 
 def default_config_dir() -> Path:
@@ -192,8 +193,9 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
         terminated = self._outcome in _TERMINAL_OUTCOMES
         truncated = self._outcome == "timeout"
         self._done = terminated or truncated
+        reward = self._reward(self._state, applied, touchdown)
         info = self._info(applied, touchdown)
-        return self._observe(self._state), 0.0, terminated, truncated, info
+        return self._observe(self._state), reward, terminated, truncated, info
 
     def _classify(
         self, previous: NDArray[np.float64], state: NDArray[np.float64]
@@ -216,6 +218,40 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
             return "timeout", None
         return None, None
 
+    def _reward(
+        self,
+        state: NDArray[np.float64],
+        applied: NDArray[np.float64],
+        touchdown: NDArray[np.float64] | None,
+    ) -> float:
+        weights, landing = self._config.reward, self._config.landing
+        hover = np.array([self.scenario.vehicle.hover_throttle, 0.0])
+        velocity_error = np.linalg.norm(state[[VX, VZ]] - self._config.reference.velocity(state[Z]))
+        cost = (
+            weights.w_x * abs(state[X])
+            + weights.w_v * velocity_error
+            + weights.w_theta * abs(state[THETA])
+            + weights.w_u * float(np.sum((applied - hover) ** 2))
+            + weights.w_c * self._violates_soft_limit(state)
+        )
+        reward = -self._config.timing.dt * float(cost)
+        if self._outcome == "success":
+            reward += weights.success_bonus
+        elif self._outcome is not None:
+            reward -= weights.failure_penalty
+        if touchdown is not None:
+            miss = min(abs(touchdown[X]) / landing.pad_half_width, _TOUCHDOWN_CAP)
+            speed = float(np.linalg.norm(touchdown[[VX, VZ]]))
+            reward -= (
+                weights.touchdown_weight
+                * (miss + min(speed / landing.soft_speed, _TOUCHDOWN_CAP))
+                / 2.0
+            )
+        return reward
+
+    def _violates_soft_limit(self, state: NDArray[np.float64]) -> bool:
+        return bool(abs(state[THETA]) > self._config.limits.soft_tilt)
+
     def _observe(self, state: NDArray[np.float64]) -> NDArray[np.float64]:
         t_max = self._config.timing.t_max
         time_to_go = min(max((t_max - self.time) / t_max, 0.0), 1.0)
@@ -233,7 +269,7 @@ class DescentEnv(gym.Env[NDArray[np.float64], NDArray[np.float64]]):
             "episode_seed": self.scenario.episode_seed,
             "split": self.scenario.split,
             "outcome": self._outcome,
-            "soft_constraint_violation": bool(abs(state[THETA]) > self._config.limits.soft_tilt),
+            "soft_constraint_violation": self._violates_soft_limit(state),
             "touchdown_state": touchdown,
             "terminal_state": state.copy() if self._done else None,
             "action_applied": applied,

@@ -639,3 +639,151 @@ def test_random_actions_never_break_the_environment(
             assert info["touchdown_state"] is None
         if terminated or truncated:
             break
+
+
+def one_step_reward(
+    config: EnvConfig, options: dict[str, Any], action: np.ndarray = HOVER, **kwargs: Any
+) -> tuple[float, dict[str, Any]]:
+    env = make(config, **kwargs)
+    env.reset(options=options)
+    _, reward, _, _, info = env.step(action)
+    return reward, info
+
+
+def with_reward(**changes: float) -> EnvConfig:
+    return EnvConfig(reward=dataclasses.replace(EnvConfig().reward, **changes))
+
+
+def expected_shaping(env: DescentEnv, applied: np.ndarray) -> float:
+    state, reward = env.state, env.config.reward
+    v_ref = -max(0.05, 0.3 * max(state[1], 0.0))
+    hover = env.scenario.vehicle.hover_throttle
+    cost = (
+        reward.w_x * abs(state[0])
+        + reward.w_v * np.hypot(state[2], state[3] - v_ref)
+        + reward.w_theta * abs(state[4])
+        + reward.w_u * ((applied[0] - hover) ** 2 + applied[1] ** 2)
+        + reward.w_c * (abs(state[4]) > 0.5)
+    )
+    return float(-0.05 * cost)
+
+
+def test_running_step_reward_matches_shaping_formula() -> None:
+    env = make()
+    env.reset(options=state_option(x=0.4, z=1.5, vx=0.1, vz=-0.2, theta=0.3))
+    action = np.array([0.8, 0.3])
+    _, reward, terminated, truncated, _ = env.step(action)
+    assert (terminated, truncated) == (False, False)
+    assert reward == pytest.approx(expected_shaping(env, action), rel=1e-12)
+    assert reward < 0.0
+
+
+def test_hover_on_the_reference_profile_has_near_zero_shaping() -> None:
+    env = make()
+    env.reset(options=state_option(x=0.0, z=1.0, vz=-0.3))
+    _, reward, terminated, _, _ = env.step(HOVER)
+    assert terminated is False
+    assert abs(reward) < 1e-3
+    assert reward == pytest.approx(expected_shaping(env, HOVER), rel=1e-12)
+
+
+def test_shaping_is_scaled_by_dt_so_totals_do_not_depend_on_it() -> None:
+    totals = []
+    for dt in (0.05, 0.025):
+        config = EnvConfig(timing=TimingConfig(dt=dt, substeps=4, t_max=1.0))
+        env = make(config)
+        env.reset(options=state_option(x=0.5))
+        total, done = 0.0, False
+        while not done:
+            _, reward, terminated, truncated, _ = env.step(HOVER)
+            total += reward
+            done = terminated or truncated
+        totals.append(total)
+    assert totals[0] == pytest.approx(totals[1], rel=1e-9)
+    assert totals[0] == pytest.approx(-(0.5 + 300.0) - 10.0, rel=1e-6)
+
+
+def test_soft_constraint_penalty_applies_only_above_tilt_limit() -> None:
+    above = state_option(theta=0.55)
+    below = state_option(theta=0.45)
+    for options, violated in ((above, 1.0), (below, 0.0)):
+        penalised, info = one_step_reward(with_reward(w_c=3.0), options)
+        free, _ = one_step_reward(with_reward(w_c=0.0), options)
+        assert info["soft_constraint_violation"] is bool(violated)
+        assert penalised - free == pytest.approx(-3.0 * 0.05 * violated, abs=1e-12)
+
+
+def test_control_effort_is_measured_from_the_vehicle_hover_throttle() -> None:
+    env = make(with_reward(w_u=5.0), vehicle=VehicleParams(max_thrust=3.0))
+    for action in (np.array([1 / 3, 0.0]), HOVER, np.array([0.9, -0.4])):
+        env.reset(options=state_option(x=0.3, z=500.0))
+        _, reward, *_ = env.step(action)
+        assert reward == pytest.approx(expected_shaping(env, action), rel=1e-12)
+
+
+def test_success_bonus_is_added_on_soft_landing() -> None:
+    options = state_option(z=0.002, vz=-0.05)
+    base, info = one_step_reward(with_reward(success_bonus=0.0), options)
+    bonus, _ = one_step_reward(with_reward(success_bonus=10.0), options)
+    assert info["outcome"] == "success"
+    assert bonus - base == pytest.approx(10.0)
+    penalty, _ = one_step_reward(with_reward(failure_penalty=99.0), options)
+    assert penalty == pytest.approx(bonus)
+
+
+@pytest.mark.parametrize(
+    ("fields", "outcome"),
+    [
+        pytest.param({"z": 0.002, "vz": -0.5}, "hard_touchdown", id="hard-touchdown"),
+        pytest.param({"theta": 0.9}, "tilt_limit", id="tilt-limit"),
+        pytest.param({"x": 2.6}, "out_of_bounds", id="out-of-bounds"),
+    ],
+)
+def test_failure_penalty_is_subtracted_on_failure(fields: dict[str, float], outcome: str) -> None:
+    options = state_option(**fields)
+    base, info = one_step_reward(with_reward(failure_penalty=0.0), options)
+    penalised, _ = one_step_reward(with_reward(failure_penalty=10.0), options)
+    bonus, _ = one_step_reward(with_reward(success_bonus=77.0, failure_penalty=0.0), options)
+    assert info["outcome"] == outcome
+    assert penalised - base == pytest.approx(-10.0)
+    assert bonus == pytest.approx(base)
+
+
+def test_timeout_counts_as_failure_for_reward() -> None:
+    config = EnvConfig(timing=TimingConfig(dt=0.05, substeps=1, t_max=0.05))
+    penalised, info = one_step_reward(config, state_option())
+    assert info["outcome"] == "timeout"
+    zero = EnvConfig(
+        timing=config.timing, reward=dataclasses.replace(config.reward, failure_penalty=0.0)
+    )
+    assert one_step_reward(zero, state_option())[0] - penalised == pytest.approx(10.0)
+
+
+def test_touchdown_quality_term_scores_miss_distance_and_speed() -> None:
+    options = state_option(x=0.02, z=0.002, vx=0.0, vz=-0.05)
+    with_term, info = one_step_reward(with_reward(touchdown_weight=2.0), options)
+    without, _ = one_step_reward(with_reward(touchdown_weight=0.0), options)
+    touchdown = info["touchdown_state"]
+    expected = (abs(touchdown[0]) / 0.05 + np.hypot(touchdown[2], touchdown[3]) / 0.1) / 2.0
+    assert with_term - without == pytest.approx(-2.0 * expected)
+    assert expected > 0.0
+
+
+def test_touchdown_quality_term_is_capped() -> None:
+    options = state_option(x=1.0, z=0.002, vx=0.0, vz=-5.0)
+    with_term, _ = one_step_reward(with_reward(touchdown_weight=1.0), options)
+    without, _ = one_step_reward(with_reward(touchdown_weight=0.0), options)
+    assert with_term - without == pytest.approx(-10.0)
+
+
+def test_better_touchdowns_score_higher() -> None:
+    gentle, _ = one_step_reward(EnvConfig(), state_option(z=0.002, vz=-0.05))
+    hard, _ = one_step_reward(EnvConfig(), state_option(z=0.002, vz=-0.6))
+    assert gentle > hard
+
+
+def test_no_touchdown_term_without_ground_contact() -> None:
+    options = state_option(theta=0.9)
+    with_term, _ = one_step_reward(with_reward(touchdown_weight=5.0), options)
+    without, _ = one_step_reward(with_reward(touchdown_weight=0.0), options)
+    assert with_term == without
