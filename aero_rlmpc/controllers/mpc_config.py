@@ -12,6 +12,7 @@ from aero_rlmpc.utils._validation import as_mapping, as_number, check_keys, vali
 from aero_rlmpc.utils.config import ConfigError, load_config
 
 _WEIGHT_KEYS = ("q", "r", "r_delta", "slack")
+_CONSTRAINT_KEYS = ("altitude_floor",)
 _SOLVER_KEYS = ("max_iter", "tol_gap_abs", "tol_gap_rel", "tol_feas")
 
 
@@ -30,6 +31,7 @@ class MPCConfig:
     r: tuple[float, ...] = (0.1, 0.1)
     r_delta: tuple[float, ...] = (0.2, 0.2)
     slack_weight: float = 1.0e3
+    altitude_floor: float = -0.05
     max_iter: int = 200
     tol_gap_abs: float = 1.0e-8
     tol_gap_rel: float = 1.0e-8
@@ -55,6 +57,10 @@ class MPCConfig:
             raise ValueError(f"r must be positive, got {r}")
         if min(r_delta) < 0.0:
             raise ValueError(f"r_delta must be non-negative, got {r_delta}")
+        floor = require_finite("altitude_floor", self.altitude_floor)
+        if floor > 0.0:
+            raise ValueError(f"altitude_floor must be non-positive, got {floor}")
+        object.__setattr__(self, "altitude_floor", floor)
         for name in ("slack_weight", "tol_gap_abs", "tol_gap_rel", "tol_feas"):
             value = require_finite(name, getattr(self, name))
             if value <= 0.0:
@@ -83,9 +89,16 @@ def _numbers(value: object, where: str) -> tuple[float, ...]:
 def mpc_config_from_config(mapping: Mapping[str, Any], name: str = "mpc") -> MPCConfig:
     def build() -> MPCConfig:
         section = as_mapping(mapping, "mpc")
-        check_keys(section, "mpc", ("horizon", "warm_start", "weights", "solver"), ("provenance",))
+        check_keys(
+            section,
+            "mpc",
+            ("horizon", "warm_start", "weights", "constraints", "solver"),
+            ("provenance",),
+        )
         weights = as_mapping(section["weights"], "weights")
         check_keys(weights, "weights", _WEIGHT_KEYS)
+        constraints = as_mapping(section["constraints"], "constraints")
+        check_keys(constraints, "constraints", _CONSTRAINT_KEYS)
         solver = as_mapping(section["solver"], "solver")
         check_keys(solver, "solver", _SOLVER_KEYS)
         warm_start = section["warm_start"]
@@ -97,6 +110,7 @@ def mpc_config_from_config(mapping: Mapping[str, Any], name: str = "mpc") -> MPC
             r=_numbers(weights["r"], "weights.r"),
             r_delta=_numbers(weights["r_delta"], "weights.r_delta"),
             slack_weight=as_number(weights["slack"], "weights.slack"),
+            altitude_floor=as_number(constraints["altitude_floor"], "constraints.altitude_floor"),
             max_iter=_integer(solver["max_iter"], "solver.max_iter"),
             tol_gap_abs=as_number(solver["tol_gap_abs"], "solver.tol_gap_abs"),
             tol_gap_rel=as_number(solver["tol_gap_rel"], "solver.tol_gap_rel"),

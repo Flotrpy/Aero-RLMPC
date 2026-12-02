@@ -7,6 +7,8 @@ mpc:
     r: [0.1, 0.1]
     r_delta: [0.2, 0.2]
     slack: 1000.0
+  constraints:
+    altitude_floor: -0.05
   solver:
     max_iter: 200
     tol_gap_abs: 1.0e-8

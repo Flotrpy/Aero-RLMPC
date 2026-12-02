@@ -20,6 +20,7 @@ CONFIG: dict[str, Any] = {
         "r_delta": [0.0, 0.3],
         "slack": 500.0,
     },
+    "constraints": {"altitude_floor": -0.1},
     "solver": {"max_iter": 50, "tol_gap_abs": 1e-7, "tol_gap_rel": 1e-6, "tol_feas": 1e-5},
     "provenance": {"method": "manual", "n_episodes": 3},
 }
@@ -41,6 +42,7 @@ def test_defaults_are_valid_and_frozen() -> None:
     config = MPCConfig()
     assert config.horizon == 20
     assert len(config.q) == 6
+    assert config.altitude_floor == -0.05
     assert len(config.r) == len(config.r_delta) == 2
     with pytest.raises(dataclasses.FrozenInstanceError):
         config.horizon = 3  # type: ignore[misc]
@@ -54,6 +56,7 @@ def test_loader_builds_config_from_mapping() -> None:
         r=(0.1, 0.2),
         r_delta=(0.0, 0.3),
         slack_weight=500.0,
+        altitude_floor=-0.1,
         max_iter=50,
         tol_gap_abs=1e-7,
         tol_gap_rel=1e-6,
@@ -93,6 +96,8 @@ def test_provenance_does_not_affect_equality() -> None:
         ("r", (0.1,), ValueError),
         ("r_delta", (0.1, -0.1), ValueError),
         ("slack_weight", 0.0, ValueError),
+        ("altitude_floor", 0.01, ValueError),
+        ("altitude_floor", float("nan"), ValueError),
         ("slack_weight", float("inf"), ValueError),
         ("tol_gap_abs", 0.0, ValueError),
         ("tol_gap_rel", -1.0, ValueError),
@@ -117,6 +122,11 @@ def test_zero_state_and_rate_weights_are_allowed() -> None:
         (mutate(("extra",), 1), "unknown keys"),
         (mutate(("weights",), [1.0]), "weights"),
         (mutate(("solver",), 3), "solver"),
+        (mutate(("constraints",), 3), "constraints"),
+        (mutate(("constraints", "altitude_floor"), KeyError), "missing keys"),
+        (mutate(("constraints", "extra"), 1.0), "unknown keys"),
+        (mutate(("constraints", "altitude_floor"), "low"), "constraints.altitude_floor"),
+        (mutate(("constraints", "altitude_floor"), 0.5), "altitude_floor"),
         (mutate(("provenance",), "text"), "provenance"),
         (mutate(("weights", "q"), KeyError), "missing keys"),
         (mutate(("weights", "extra"), 1.0), "unknown keys"),
@@ -157,6 +167,8 @@ def test_load_mpc_config_reads_yaml(tmp_yaml: Callable[..., Path]) -> None:
             r: [1, 1]
             r_delta: [0, 0]
             slack: 10
+          constraints:
+            altitude_floor: 0.0
           solver:
             max_iter: 20
             tol_gap_abs: 1.0e-8
@@ -167,6 +179,7 @@ def test_load_mpc_config_reads_yaml(tmp_yaml: Callable[..., Path]) -> None:
     config = load_mpc_config(path)
     assert config.horizon == 5
     assert config.q == (1.0,) * 6
+    assert config.altitude_floor == 0.0
     assert config.provenance == {}
 
 
