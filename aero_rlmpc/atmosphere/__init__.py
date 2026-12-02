@@ -13,6 +13,7 @@ from aero_rlmpc.atmosphere.sampling import (
     load_atmosphere_presets,
     sample_atmosphere,
 )
+from aero_rlmpc.atmosphere.turbulence import OUTurbulence
 from aero_rlmpc.atmosphere.wind import PowerLawShear
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     "AtmosphereParams",
     "AtmosphereSampling",
     "LayerSampling",
+    "OUTurbulence",
     "PowerLawShear",
     "RelativeRange",
     "atmosphere_params_from_config",
