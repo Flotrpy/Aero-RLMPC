@@ -1,0 +1,9 @@
+# Provisional normalized values; not validated physical data. See docs/SPECIFICATION.md §4.4.
+vehicle:
+  mass: 1.0
+  inertia: 1.0
+  drag_coefficient: 0.3
+  angular_damping: 0.2
+  gravity: 1.0
+  max_thrust: 2.0
+  max_torque: 0.5
