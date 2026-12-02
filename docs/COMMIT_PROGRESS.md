@@ -5,8 +5,8 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 16 |
-| Latest completed milestone | M1, Atmosphere (local checks passed; GitHub Actions has not yet produced a run for this repository) |
+| Total meaningful commits completed | 23 |
+| Latest completed milestone | M2, Dynamics (local checks passed on Python 3.11, 3.12 and 3.13) |
 | Date of latest recorded milestone (EST) | 2026-12-02 |
 
 ## Commits per milestone
@@ -17,7 +17,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 |---|---|---|---|
 | M0 | Foundation | 14 | 10 |
 | M1 | Atmosphere | 20 | 6 |
-| M2 | Dynamics | 20 | 0 |
+| M2 | Dynamics | 20 | 7 |
 | M3 | Environment | 24 | 0 |
 | M4 | Disturbances and uncertainty | 20 | 0 |
 | M5 | Baseline (C1) | 12 | 0 |
@@ -29,7 +29,7 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M11 | Visualization and dashboard | 24 | 0 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **16** |
+| | **Total** | **300** | **23** |
 
 ## M0 commits
 
@@ -57,11 +57,25 @@ M0 finished with 10 commits against an estimate of 14. Estimates are not quotas,
 
 M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, and no work was split to reach them.
 
+## M2 commits
+
+1. `refactor: share config validation helpers`
+2. `feat: add normalized vehicle parameters and YAML config`
+3. `feat: add 2D rigid-body descent dynamics with quadratic drag`
+4. `feat: add zero-order-hold RK4 integration`
+5. `feat: add analytic continuous-time Jacobians`
+6. `feat: add ZOH discrete affine linearization`
+7. `docs: document dynamics milestone and record autonomous workflow`
+
+## CI status
+
+- M0 (`80950d5`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12). The run appeared late.
+- Later pushes are checked when GitHub reports their runs.
+
 ## Remaining work
 
-- GitHub Actions has not produced any run since the M0 push, although the workflow is registered and active. The repository's Actions settings need checking before CI can be counted as green.
-- M2 (Dynamics) is next: normalized 2D rigid-body model, RK4 integration, analytic Jacobians and zero-order-hold discretization, with tests.
-- Milestones M3 to M13 have not started.
+- M3 (Environment) is next: Gymnasium descent environment with sensors, termination conditions and seed splits, with tests.
+- Milestones M4 to M13 have not started.
 
 ## Counting rules
 

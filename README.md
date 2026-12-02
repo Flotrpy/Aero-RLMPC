@@ -19,7 +19,7 @@ Aero-RLMPC is a research project that studies whether a model-based predictive c
 
 ## Project status
 
-Completed: **M0, repository foundation** (packaging, configuration and seeding utilities, seed splits, tests and CI) and **M1, synthetic atmosphere** (normalized exponential density with Gaussian anomaly layers, its analytic gradient, and seeded sampling of atmosphere parameters for training and held-out presets). Vehicle dynamics, the environment and the controllers do not exist yet.
+Completed: **M0, repository foundation** (packaging, configuration and seeding utilities, seed splits, tests and CI), **M1, synthetic atmosphere** (normalized exponential density with Gaussian anomaly layers, its analytic gradient, and seeded sampling of atmosphere parameters for training and held-out presets) and **M2, vehicle dynamics** (normalized vehicle parameters, 2D rigid-body equations of motion with quadratic drag relative to the air, zero-order-hold RK4 integration, analytic Jacobians and an exact ZOH discrete affine linearization). The environment and the controllers do not exist yet.
 
 Planned milestones: atmosphere (M1), dynamics (M2), Gymnasium environment (M3), disturbances and uncertainty (M4), baseline controller (M5), MPC-inspired controller (M6), standalone PPO (M7), hybrid controller (M8), evaluation and statistics (M9), experiments (M10), visualization and dashboard (M11), documentation and paper (M12), hardening and release (M13). Details are in [docs/SPECIFICATION.md](docs/SPECIFICATION.md).
 
@@ -111,8 +111,9 @@ Aero-RLMPC/
 ├── aero_rlmpc/
 │   ├── __init__.py
 │   ├── atmosphere/       density.py · sampling.py
-│   └── utils/            config.py · seeding.py · splits.py
-├── configs/env/          atmosphere.yaml · splits.yaml
+│   ├── dynamics/         params.py · model.py · integrators.py · linearize.py
+│   └── utils/            config.py · seeding.py · splits.py · _validation.py
+├── configs/env/          atmosphere.yaml · splits.yaml · vehicle.yaml
 ├── docs/                 SPECIFICATION.md · COMMIT_PROGRESS.md
 ├── tests/                conftest.py · unit/
 ├── LICENSE
