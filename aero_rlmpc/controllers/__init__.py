@@ -6,7 +6,12 @@ from aero_rlmpc.controllers.baseline import (
     load_baseline_gains,
 )
 from aero_rlmpc.controllers.mpc import MPCController, MPCSolution, load_mpc_controller
-from aero_rlmpc.controllers.mpc_config import MPCConfig, load_mpc_config, mpc_config_from_config
+from aero_rlmpc.controllers.mpc_config import (
+    MPCConfig,
+    load_mpc_config,
+    mpc_config_from_config,
+    mpc_config_to_mapping,
+)
 from aero_rlmpc.controllers.mpc_problem import (
     MPCProblem,
     QPSolution,
@@ -31,5 +36,6 @@ __all__ = [
     "load_mpc_config",
     "load_mpc_controller",
     "mpc_config_from_config",
+    "mpc_config_to_mapping",
     "terminal_cost",
 ]

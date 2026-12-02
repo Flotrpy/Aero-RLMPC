@@ -125,3 +125,24 @@ def mpc_config_from_config(mapping: Mapping[str, Any], name: str = "mpc") -> MPC
 def load_mpc_config(path: str | os.PathLike[str]) -> MPCConfig:
     section = as_mapping(load_config(path).get("mpc"), "'mpc'")
     return mpc_config_from_config(section)
+
+
+def mpc_config_to_mapping(config: MPCConfig) -> dict[str, Any]:
+    return {
+        "horizon": config.horizon,
+        "warm_start": config.warm_start,
+        "weights": {
+            "q": list(config.q),
+            "r": list(config.r),
+            "r_delta": list(config.r_delta),
+            "slack": config.slack_weight,
+        },
+        "constraints": {"altitude_floor": config.altitude_floor},
+        "solver": {
+            "max_iter": config.max_iter,
+            "tol_gap_abs": config.tol_gap_abs,
+            "tol_gap_rel": config.tol_gap_rel,
+            "tol_feas": config.tol_feas,
+        },
+        "provenance": dict(config.provenance),
+    }

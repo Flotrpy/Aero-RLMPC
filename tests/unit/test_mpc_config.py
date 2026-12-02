@@ -8,7 +8,12 @@ from typing import Any
 
 import pytest
 
-from aero_rlmpc.controllers.mpc_config import MPCConfig, load_mpc_config, mpc_config_from_config
+from aero_rlmpc.controllers.mpc_config import (
+    MPCConfig,
+    load_mpc_config,
+    mpc_config_from_config,
+    mpc_config_to_mapping,
+)
 from aero_rlmpc.utils import ConfigError
 
 CONFIG: dict[str, Any] = {
@@ -64,6 +69,14 @@ def test_loader_builds_config_from_mapping() -> None:
         warm_start=False,
     )
     assert config.provenance == CONFIG["provenance"]
+
+
+def test_config_round_trips_through_its_mapping() -> None:
+    config = mpc_config_from_config(CONFIG)
+    mapping = mpc_config_to_mapping(config)
+    assert mapping == CONFIG
+    assert mpc_config_from_config(mapping) == config
+    assert mpc_config_from_config(mpc_config_to_mapping(MPCConfig())) == MPCConfig()
 
 
 def test_provenance_is_optional_and_read_only() -> None:
