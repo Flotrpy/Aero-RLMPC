@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-02",
+  "c1": {
+    "controller": "baseline_c1",
+    "conditions_split": "calm_nominal",
+    "seed_first": 50000,
+    "seed_last": 50004,
+    "episodes": 5,
+    "steps": 1292,
+    "outcomes": {
+      "success": 5
+    },
+    "wall_time_seconds": 0.6202575149999348,
+    "env_steps_per_second": 2083.0057980033275
+  },
+  "c2": {
+    "controller": "mpc_inspired_c2",
+    "date": "2026-12-02",
+    "conditions_split": "calm_nominal",
+    "seed_split": "validation",
+    "seed_first": 50000,
+    "seed_last": 50004,
+    "episodes": 5,
+    "steps": 1187,
+    "horizon": 20,
+    "solver": "CLARABEL",
+    "outcomes": {
+      "success": 5
+    },
+    "solve_time_seconds": {
+      "mean": 0.0039669339738841,
+      "median": 0.003942937000033453,
+      "p95": 0.004304569099963374,
+      "max": 0.005996759000026941
+    },
+    "fallback_counts": {
+      "none": 1187
+    },
+    "status_counts": {
+      "optimal": 1187
+    },
+    "wall_time_seconds": 5.4357419010000285,
+    "env_steps_per_second": 218.36945565454909,
+    "platform": {
+      "python": "3.12.3",
+      "implementation": "CPython",
+      "platform": "Linux-6.18.44-fc-v1098-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "processor": "x86_64",
+      "cpu_count": 4,
+      "packages": {
+        "numpy": "2.5.5",
+        "scipy": "1.18.1",
+        "cvxpy": "1.9.4",
+        "clarabel": "0.11.1",
+        "gymnasium": "1.4.0"
+      }
+    }
+  },
+  "c3": {
+    "controller": "ppo_c3",
+    "conditions_split": "train",
+    "requested_steps": 4096,
+    "steps": 4096,
+    "n_envs": 1,
+    "vec_env": "dummy",
+    "n_steps": 2048,
+    "batch_size": 64,
+    "n_epochs": 10,
+    "torch_threads": 1,
+    "device": "cpu",
+    "wall_time_seconds": 5.185303737000027,
+    "env_steps_per_second": 789.9247966464841
+  },
+  "estimates_note": "Estimated hours = steps x seeds / (steps per second x workers) / 3600. C4 trains with the MPC in the loop, so the C2 closed-loop rate is an upper bound on its steps per second and the C4 hours are a lower bound.",
+  "estimates": [
+    {
+      "name": "target",
+      "steps": 1000000,
+      "seeds": 10,
+      "workers": 1,
+      "c3_hours": 3.51650915323895,
+      "c4_hours_lower_bound": 12.720541750912732
+    },
+    {
+      "name": "fallback_steps",
+      "steps": 500000,
+      "seeds": 10,
+      "workers": 1,
+      "c3_hours": 1.758254576619475,
+      "c4_hours_lower_bound": 6.360270875456366
+    },
+    {
+      "name": "fallback_seeds",
+      "steps": 1000000,
+      "seeds": 5,
+      "workers": 1,
+      "c3_hours": 1.758254576619475,
+      "c4_hours_lower_bound": 6.360270875456366
+    },
+    {
+      "name": "fallback_both",
+      "steps": 500000,
+      "seeds": 5,
+      "workers": 1,
+      "c3_hours": 0.8791272883097375,
+      "c4_hours_lower_bound": 3.180135437728183
+    }
+  ],
+  "platform": {
+    "cpu": {
+      "processor": "x86_64",
+      "cpu_count": 4,
+      "machine": "x86_64",
+      "platform": "Linux-6.18.44-fc-v1098-x86_64-with-glibc2.39"
+    },
+    "packages": {
+      "python": "3.12.3",
+      "numpy": "2.5.5",
+      "torch": "2.15.0+cpu",
+      "stable-baselines3": "2.9.2",
+      "gymnasium": "1.4.0",
+      "cvxpy": "1.9.4",
+      "clarabel": "0.11.1"
+    },
+    "torch_threads": 1,
+    "device": "cpu"
+  }
+}
