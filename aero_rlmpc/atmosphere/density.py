@@ -24,14 +24,32 @@ def _require_positive(name: str, value: object) -> float:
 
 
 @dataclass(frozen=True)
+class AnomalyLayer:
+    amplitude: float
+    center: float
+    width: float
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "amplitude", require_finite("amplitude", self.amplitude))
+        object.__setattr__(self, "center", require_finite("center", self.center))
+        object.__setattr__(self, "width", _require_positive("width", self.width))
+
+
+@dataclass(frozen=True)
 class AtmosphereParams:
     surface_density: float = 1.0
     scale_height: float = 1.0
+    layers: tuple[AnomalyLayer, ...] = ()
     min_density: float = 1e-3
 
     def __post_init__(self) -> None:
         for name in ("surface_density", "scale_height", "min_density"):
             object.__setattr__(self, name, _require_positive(name, getattr(self, name)))
+        layers = tuple(self.layers)
+        for layer in layers:
+            if not isinstance(layer, AnomalyLayer):
+                raise TypeError(f"layers must contain AnomalyLayer, got {type(layer).__name__}")
+        object.__setattr__(self, "layers", layers)
 
 
 def _as_finite_array(z: ArrayLike) -> NDArray[np.float64]:
@@ -41,8 +59,16 @@ def _as_finite_array(z: ArrayLike) -> NDArray[np.float64]:
     return values
 
 
+def _bump(altitude: NDArray[np.float64], params: AtmosphereParams) -> NDArray[np.float64]:
+    total = np.zeros_like(altitude)
+    for layer in params.layers:
+        offset = altitude - layer.center
+        total = total + layer.amplitude * np.exp(-(offset**2) / (2.0 * layer.width**2))
+    return total
+
+
 def density(z: ArrayLike, params: AtmosphereParams) -> float | NDArray[np.float64]:
     altitude = _as_finite_array(z)
     base = params.surface_density * np.exp(-altitude / params.scale_height)
-    values = np.maximum(base, params.min_density)
+    values = np.maximum(base * (1.0 + _bump(altitude, params)), params.min_density)
     return float(values) if altitude.ndim == 0 else values
