@@ -80,7 +80,9 @@ def test_default_yaml_equals_dataclass_defaults(repo_root: Path) -> None:
 
 
 def test_default_yaml_has_provisional_header(repo_root: Path) -> None:
-    first_line = (repo_root / "configs" / "env" / "default.yaml").read_text().splitlines()[0]
+    first_line = (
+        (repo_root / "configs" / "env" / "default.yaml").read_text(encoding="utf-8").splitlines()[0]
+    )
     assert first_line == (
         "# Provisional normalized values; not validated physical data. "
         "See docs/SPECIFICATION.md §4.4 and §5.6."
@@ -289,7 +291,9 @@ def test_from_config_reads_actuator_lag() -> None:
 
 def test_load_from_yaml(tmp_yaml: Callable[..., Path], repo_root: Path) -> None:
     text = (
-        (repo_root / "configs" / "env" / "default.yaml").read_text().replace("dt: 0.05", "dt: 0.1")
+        (repo_root / "configs" / "env" / "default.yaml")
+        .read_text(encoding="utf-8")
+        .replace("dt: 0.05", "dt: 0.1")
     )
     config = load_env_config(tmp_yaml(text))
     assert config.timing.dt == 0.1

@@ -503,7 +503,9 @@ def test_make_env_accepts_config_dir_and_hooks(tmp_path: Path) -> None:
     (root / "env").mkdir(parents=True)
     for name in ("default", "atmosphere", "vehicle", "vehicle_randomization"):
         source = REPO / "configs" / "env" / f"{name}.yaml"
-        (root / "env" / f"{name}.yaml").write_text(source.read_text(encoding="utf-8"))
+        (root / "env" / f"{name}.yaml").write_text(
+            source.read_text(encoding="utf-8"), encoding="utf-8"
+        )
     env = make_env("id_test", config_dir=root, wind_factory=lambda scenario, rngs: None)
     _, info = env.reset(seed=1)
     assert info["split"] == "id_test"

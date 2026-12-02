@@ -417,7 +417,7 @@ def test_from_config_rejects_non_mapping() -> None:
 
 def test_repository_yaml_matches_specification_table(repo_root: Path) -> None:
     path = repo_root / "configs" / "env" / "wind.yaml"
-    assert path.read_text().splitlines()[0] == (
+    assert path.read_text(encoding="utf-8").splitlines()[0] == (
         "# Provisional normalized values; not validated physical data. "
         "See docs/SPECIFICATION.md §5.2."
     )
@@ -441,7 +441,11 @@ def test_repository_yaml_matches_specification_table(repo_root: Path) -> None:
 
 
 def test_load_from_yaml_text(tmp_yaml: Callable[..., Path], repo_root: Path) -> None:
-    text = (repo_root / "configs" / "env" / "wind.yaml").read_text().replace("0.35", "0.4")
+    text = (
+        (repo_root / "configs" / "env" / "wind.yaml")
+        .read_text(encoding="utf-8")
+        .replace("0.35", "0.4")
+    )
     assert load_wind_config(tmp_yaml(text)).levels["severe"].mean_speed.max_magnitude == 0.4
 
 

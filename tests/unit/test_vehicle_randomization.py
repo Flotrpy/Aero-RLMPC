@@ -273,7 +273,7 @@ def test_from_config_rejects_non_mapping() -> None:
 
 def test_repository_yaml_matches_specification(repo_root: Path) -> None:
     path = repo_root / "configs" / "env" / "vehicle_randomization.yaml"
-    assert path.read_text().splitlines()[0] == (
+    assert path.read_text(encoding="utf-8").splitlines()[0] == (
         "# Provisional normalized values; not validated physical data. "
         "See docs/SPECIFICATION.md §5.3."
     )
@@ -292,7 +292,9 @@ def test_repository_yaml_matches_specification(repo_root: Path) -> None:
 
 
 def test_load_from_yaml_text(tmp_yaml: Callable[..., Path], repo_root: Path) -> None:
-    text = (repo_root / "configs" / "env" / "vehicle_randomization.yaml").read_text()
+    text = (repo_root / "configs" / "env" / "vehicle_randomization.yaml").read_text(
+        encoding="utf-8"
+    )
     config = load_vehicle_randomization(tmp_yaml(text.replace("ood_combined: ood", "id_test: ood")))
     assert config.sampling_for("id_test") == OOD
 
