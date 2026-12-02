@@ -7,6 +7,7 @@ import pytest
 import aero_rlmpc
 import aero_rlmpc.atmosphere
 import aero_rlmpc.dynamics
+import aero_rlmpc.envs
 import aero_rlmpc.utils
 
 
@@ -20,7 +21,9 @@ def test_public_api() -> None:
     assert aero_rlmpc.__all__ == ["__version__"]
 
 
-@pytest.mark.parametrize("module", [aero_rlmpc.utils, aero_rlmpc.atmosphere, aero_rlmpc.dynamics])
+@pytest.mark.parametrize(
+    "module", [aero_rlmpc.utils, aero_rlmpc.atmosphere, aero_rlmpc.dynamics, aero_rlmpc.envs]
+)
 def test_subpackage_exports_exist(module: ModuleType) -> None:
     for name in module.__all__:
         assert hasattr(module, name)

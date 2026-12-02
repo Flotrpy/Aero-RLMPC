@@ -1,0 +1,37 @@
+# Provisional normalized values; not validated physical data. See docs/SPECIFICATION.md §4.4 and §5.6.
+env:
+  timing:
+    dt: 0.05
+    substeps: 4
+    t_max: 20.0
+  initial_state:
+    x: [-0.5, 0.5]
+    z: [1.8, 2.2]
+    vx: [-0.1, 0.1]
+    vz: [-0.6, -0.4]
+    theta: [-0.1, 0.1]
+    omega: [0.0, 0.0]
+  landing:
+    pad_half_width: 0.05
+    soft_speed: 0.10
+    tilt: 0.15
+    rate: 0.3
+  limits:
+    tilt_failure: 0.8
+    x_bound: 2.5
+    soft_tilt: 0.5
+  reference:
+    v_min: 0.05
+    kappa: 0.3
+  sensors:
+    noise_fraction: 0.01
+    state_scale: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  reward:
+    w_x: 1.0
+    w_v: 1.0
+    w_theta: 0.5
+    w_u: 0.05
+    w_c: 1.0
+    success_bonus: 10.0
+    failure_penalty: 10.0
+    touchdown_weight: 1.0
