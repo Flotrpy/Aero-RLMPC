@@ -8,14 +8,31 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from aero_rlmpc.atmosphere import AtmosphereParams, AtmosphereSampling, load_atmosphere_presets
-from aero_rlmpc.dynamics import VehicleParams
+from aero_rlmpc.atmosphere import (
+    AtmosphereParams,
+    AtmosphereSampling,
+    RelativeRange,
+    WindConfig,
+    WindLevel,
+    load_atmosphere_presets,
+    load_wind_config,
+    sample_atmosphere,
+    sample_wind_level,
+)
+from aero_rlmpc.dynamics import (
+    VehicleParams,
+    VehicleRandomizationConfig,
+    VehicleSampling,
+    load_vehicle_randomization,
+    sample_vehicle,
+)
 from aero_rlmpc.envs import (
     SPLIT_ATMOSPHERE_PRESET,
     EnvConfig,
     InitialStateBox,
     Scenario,
     build_scenario,
+    check_split_coverage,
     sample_initial_state,
     split_episode_seeds,
 )
@@ -25,6 +42,8 @@ CONFIG = EnvConfig()
 SEEDS = range(300)
 REPO = Path(__file__).resolve().parents[2]
 PRESETS = load_atmosphere_presets(REPO / "configs" / "env" / "atmosphere.yaml")[1]
+WIND = load_wind_config(REPO / "configs" / "env" / "wind.yaml")
+VEHICLE = load_vehicle_randomization(REPO / "configs" / "env" / "vehicle_randomization.yaml")
 
 
 @pytest.fixture(scope="module")
@@ -231,3 +250,96 @@ def test_any_seed_builds_deterministic_valid_scenario(seed: int, split: str) -> 
     state = first.initial_state_array
     assert np.all(state >= CONFIG.initial_state.low)
     assert np.all(state <= CONFIG.initial_state.high)
+
+
+def test_scenario_defaults_to_no_wind_level_and_validates_it() -> None:
+    state = (0.0, 2.0, 0.0, -0.5, 0.0, 0.0)
+    assert Scenario(1, None, state, AtmosphereParams(), VehicleParams()).wind_level is None
+    scenario = Scenario(1, None, state, AtmosphereParams(), VehicleParams(), "severe")
+    assert scenario.wind_level == "severe"
+    assert scenario != Scenario(1, None, state, AtmosphereParams(), VehicleParams())
+    with pytest.raises(TypeError, match="wind_level"):
+        Scenario(1, None, state, AtmosphereParams(), VehicleParams(), 3)  # type: ignore[arg-type]
+
+
+def test_build_scenario_without_configs_has_no_wind_level(
+    presets: dict[str, AtmosphereSampling],
+) -> None:
+    assert build_scenario(1, "train", presets, CONFIG).wind_level is None
+
+
+def test_build_scenario_wind_level_uses_first_wind_draw(
+    presets: dict[str, AtmosphereSampling],
+) -> None:
+    for split in SPLIT_ATMOSPHERE_PRESET:
+        for seed in range(30):
+            scenario = build_scenario(seed, split, presets, CONFIG, wind_config=WIND)
+            expected = sample_wind_level(make_rng(seed, "wind"), WIND.choices(split))
+            assert scenario.wind_level == expected.name
+
+
+def test_build_scenario_vehicle_randomization_draws_after_atmosphere(
+    presets: dict[str, AtmosphereSampling],
+) -> None:
+    scenario = build_scenario(9, "ood_combined", presets, CONFIG, vehicle_randomization=VEHICLE)
+    rng = make_rng(9, "parameters")
+    expected_atmosphere = sample_atmosphere(rng, presets["ood_combined"])
+    expected_vehicle = sample_vehicle(rng, VEHICLE.sampling_for("ood_combined"), VehicleParams())
+    assert scenario.atmosphere == expected_atmosphere
+    assert scenario.vehicle == expected_vehicle
+    plain = build_scenario(9, "ood_combined", presets, CONFIG)
+    assert (plain.initial_state, plain.atmosphere) == (scenario.initial_state, scenario.atmosphere)
+
+
+def test_build_scenario_calm_nominal_keeps_nominal_vehicle(
+    presets: dict[str, AtmosphereSampling],
+) -> None:
+    scenario = build_scenario(
+        4, "calm_nominal", presets, CONFIG, wind_config=WIND, vehicle_randomization=VEHICLE
+    )
+    assert scenario.vehicle == VehicleParams()
+    assert scenario.wind_level == "calm"
+
+
+def test_build_scenario_rejects_sampler_and_randomization_together(
+    presets: dict[str, AtmosphereSampling],
+) -> None:
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        build_scenario(
+            1,
+            "train",
+            presets,
+            CONFIG,
+            vehicle_sampler=lambda rng, nominal: nominal,
+            vehicle_randomization=VEHICLE,
+        )
+
+
+def test_build_scenario_unknown_split_wins_over_missing_wind_entry(
+    presets: dict[str, AtmosphereSampling],
+) -> None:
+    with pytest.raises(ValueError, match="unknown split"):
+        build_scenario(1, "bogus", presets, CONFIG, wind_config=WIND)
+
+
+def test_build_scenario_reports_split_missing_from_wind_config(
+    presets: dict[str, AtmosphereSampling],
+) -> None:
+    calm = WindLevel("calm", RelativeRange(), 0.0, RelativeRange())
+    with pytest.raises(ValueError, match="no wind levels"):
+        build_scenario(
+            1, "train", presets, CONFIG, wind_config=WindConfig({"calm": calm}, {"x": ("calm",)})
+        )
+
+
+def test_check_split_coverage() -> None:
+    check_split_coverage()
+    check_split_coverage(WIND, VEHICLE)
+    calm = WindLevel("calm", RelativeRange(), 0.0, RelativeRange())
+    with pytest.raises(ValueError, match=r"wind config has no entry for splits \['calm_nominal'"):
+        check_split_coverage(WindConfig({"calm": calm}, {"train": ("calm",)}))
+    sampling = VehicleSampling(*(RelativeRange(),) * 4)
+    with pytest.raises(ValueError, match="vehicle randomization config has no entry"):
+        check_split_coverage(None, VehicleRandomizationConfig({"p": sampling}, {"train": "p"}))
+    extra = {split: "p" for split in SPLIT_ATMOSPHERE_PRESET} | {"extra": "p"}
+    check_split_coverage(None, VehicleRandomizationConfig({"p": sampling}, extra))

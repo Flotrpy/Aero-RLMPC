@@ -7,8 +7,19 @@ from types import MappingProxyType
 import numpy as np
 from numpy.typing import NDArray
 
-from aero_rlmpc.atmosphere import AtmosphereParams, AtmosphereSampling, sample_atmosphere
-from aero_rlmpc.dynamics import VehicleParams, as_state
+from aero_rlmpc.atmosphere import (
+    AtmosphereParams,
+    AtmosphereSampling,
+    WindConfig,
+    sample_atmosphere,
+    sample_wind_level,
+)
+from aero_rlmpc.dynamics import (
+    VehicleParams,
+    VehicleRandomizationConfig,
+    as_state,
+    sample_vehicle,
+)
 from aero_rlmpc.envs.config import EnvConfig, InitialStateBox
 from aero_rlmpc.utils import episode_rngs, validate_seed
 
@@ -38,6 +49,7 @@ class Scenario:
     initial_state: tuple[float, ...]
     atmosphere: AtmosphereParams
     vehicle: VehicleParams
+    wind_level: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "episode_seed", validate_seed(self.episode_seed))
@@ -49,6 +61,10 @@ class Scenario:
             )
         if not isinstance(self.vehicle, VehicleParams):
             raise TypeError(f"vehicle must be VehicleParams, got {type(self.vehicle).__name__}")
+        if self.wind_level is not None and not isinstance(self.wind_level, str):
+            raise TypeError(
+                f"wind_level must be a string or None, got {type(self.wind_level).__name__}"
+            )
 
     @property
     def initial_state_array(self) -> NDArray[np.float64]:
@@ -69,6 +85,21 @@ def resolve_atmosphere_preset(split: str, atmosphere_sampling: Mapping[str, obje
     return preset
 
 
+def check_split_coverage(
+    wind_config: WindConfig | None = None,
+    vehicle_randomization: VehicleRandomizationConfig | None = None,
+) -> None:
+    for name, config in (
+        ("wind", wind_config),
+        ("vehicle randomization", vehicle_randomization),
+    ):
+        if config is None:
+            continue
+        missing = sorted(set(SPLIT_ATMOSPHERE_PRESET) - set(config.splits))
+        if missing:
+            raise ValueError(f"{name} config has no entry for splits {missing}")
+
+
 def build_scenario(
     episode_seed: int,
     split: str,
@@ -76,19 +107,33 @@ def build_scenario(
     env_config: EnvConfig,
     vehicle: VehicleParams = VehicleParams(),  # noqa: B008
     vehicle_sampler: VehicleSampler | None = None,
+    wind_config: WindConfig | None = None,
+    vehicle_randomization: VehicleRandomizationConfig | None = None,
 ) -> Scenario:
+    if vehicle_sampler is not None and vehicle_randomization is not None:
+        raise ValueError("vehicle_sampler and vehicle_randomization are mutually exclusive")
     preset = resolve_atmosphere_preset(split, atmosphere_sampling)
-    rngs = episode_rngs(episode_seed, ("initial_state", "parameters"))
+    rngs = episode_rngs(episode_seed, ("initial_state", "parameters", "wind"))
     initial_state = sample_initial_state(rngs["initial_state"], env_config.initial_state)
     atmosphere = sample_atmosphere(rngs["parameters"], atmosphere_sampling[preset])
-    if vehicle_sampler is not None:
+    if vehicle_randomization is not None:
+        vehicle = sample_vehicle(
+            rngs["parameters"], vehicle_randomization.sampling_for(split), vehicle
+        )
+    elif vehicle_sampler is not None:
         vehicle = vehicle_sampler(rngs["parameters"], vehicle)
+    wind_level = (
+        None
+        if wind_config is None
+        else sample_wind_level(rngs["wind"], wind_config.choices(split)).name
+    )
     return Scenario(
         episode_seed=episode_seed,
         split=split,
         initial_state=tuple(float(value) for value in initial_state),
         atmosphere=atmosphere,
         vehicle=vehicle,
+        wind_level=wind_level,
     )
 
 
