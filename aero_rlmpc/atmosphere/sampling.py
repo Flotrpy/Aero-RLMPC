@@ -14,7 +14,7 @@ from aero_rlmpc.utils.config import ConfigError, load_config
 _T = TypeVar("_T")
 
 
-def _require_range(name: str, value: object) -> tuple[float, float]:
+def require_range(name: str, value: object) -> tuple[float, float]:
     if not isinstance(value, tuple | list) or len(value) != 2:
         raise ValueError(f"{name} must be a (low, high) pair, got {value!r}")
     low = require_finite(f"{name}[0]", value[0])
@@ -67,12 +67,12 @@ class LayerSampling:
             raise ValueError(f"counts must satisfy 0 <= min <= max, got ({count_min}, {count_max})")
         if not isinstance(self.amplitude, RelativeRange):
             raise TypeError(f"amplitude must be RelativeRange, got {type(self.amplitude).__name__}")
-        width = _require_range("width_range", self.width_range)
+        width = require_range("width_range", self.width_range)
         if width[0] <= 0.0:
             raise ValueError(f"width_range must be positive, got {width}")
         object.__setattr__(self, "count_min", count_min)
         object.__setattr__(self, "count_max", count_max)
-        object.__setattr__(self, "center_range", _require_range("center_range", self.center_range))
+        object.__setattr__(self, "center_range", require_range("center_range", self.center_range))
         object.__setattr__(self, "width_range", width)
 
 
@@ -125,13 +125,13 @@ def _integer(value: object, where: str) -> int:
     return value
 
 
-def _pair(value: object, where: str, parse: Callable[[object, str], _T]) -> tuple[_T, _T]:
+def config_pair(value: object, where: str, parse: Callable[[object, str], _T]) -> tuple[_T, _T]:
     if not isinstance(value, list | tuple) or len(value) != 2:
         raise ConfigError(f"{where} must be a two-element list, got {value!r}")
     return parse(value[0], f"{where}[0]"), parse(value[1], f"{where}[1]")
 
 
-def _relative_range(value: object, where: str) -> RelativeRange:
+def relative_range_from_config(value: object, where: str) -> RelativeRange:
     section = as_mapping(value, where)
     check_keys(section, where, ("max_magnitude",), ("min_magnitude",))
     return RelativeRange(
@@ -184,16 +184,18 @@ def atmosphere_sampling_from_config(
         check_keys(section, "sampling", ("surface_density", "scale_height", "layers"))
         layers = as_mapping(section["layers"], "layers")
         check_keys(layers, "layers", ("count", "amplitude", "center", "width"))
-        count_min, count_max = _pair(layers["count"], "layers.count", _integer)
-        center = _pair(layers["center"], "layers.center", as_number)
-        width = _pair(layers["width"], "layers.width", as_number)
+        count_min, count_max = config_pair(layers["count"], "layers.count", _integer)
+        center = config_pair(layers["center"], "layers.center", as_number)
+        width = config_pair(layers["width"], "layers.width", as_number)
         return AtmosphereSampling(
-            surface_density=_relative_range(section["surface_density"], "surface_density"),
-            scale_height=_relative_range(section["scale_height"], "scale_height"),
+            surface_density=relative_range_from_config(
+                section["surface_density"], "surface_density"
+            ),
+            scale_height=relative_range_from_config(section["scale_height"], "scale_height"),
             layers=LayerSampling(
                 count_min=count_min,
                 count_max=count_max,
-                amplitude=_relative_range(layers["amplitude"], "layers.amplitude"),
+                amplitude=relative_range_from_config(layers["amplitude"], "layers.amplitude"),
                 center_range=center,
                 width_range=width,
             ),

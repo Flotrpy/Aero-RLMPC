@@ -13,6 +13,7 @@ DEFAULT_STREAMS: tuple[str, ...] = (
     "turbulence",
     "gusts",
     "sensor_noise",
+    "wind",
 )
 
 _MAX_SEED = 2**63

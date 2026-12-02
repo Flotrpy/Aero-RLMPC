@@ -1,0 +1,35 @@
+# Provisional normalized values; not validated physical data. See docs/SPECIFICATION.md §5.2.
+wind:
+  common:
+    exponent: [0.1, 0.3]
+    time_constant: 1.0
+    vertical_ratio: 0.5
+    reference_altitude: 1.0
+    min_altitude: 0.05
+    gust_half_duration: [0.5, 1.5]
+    gust_onset: [1.0, 12.0]
+  levels:
+    calm:
+      mean_speed: {max_magnitude: 0.0}
+      sigma: 0.0
+      gust_amplitude: {max_magnitude: 0.0}
+    light:
+      mean_speed: {max_magnitude: 0.1}
+      sigma: 0.02
+      gust_amplitude: {max_magnitude: 0.0}
+    moderate:
+      mean_speed: {max_magnitude: 0.2}
+      sigma: 0.05
+      gust_amplitude: {max_magnitude: 0.15}
+    severe:
+      mean_speed: {min_magnitude: 0.2, max_magnitude: 0.35}
+      sigma: 0.10
+      gust_amplitude: {min_magnitude: 0.15, max_magnitude: 0.30}
+  splits:
+    train: [light, moderate]
+    validation: [light, moderate]
+    id_test: [light, moderate]
+    ood_wind: [severe]
+    ood_atmos: [moderate]
+    ood_combined: [severe]
+    calm_nominal: [calm]

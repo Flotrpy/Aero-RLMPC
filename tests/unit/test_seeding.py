@@ -112,6 +112,15 @@ class TestEpisodeRngs:
         rngs = episode_rngs(11)
         assert tuple(rngs) == DEFAULT_STREAMS
 
+    def test_wind_stream_is_last_and_leaves_earlier_streams_unchanged(self) -> None:
+        assert DEFAULT_STREAMS[-1] == "wind"
+        legacy = DEFAULT_STREAMS[:-1]
+        assert legacy == ("initial_state", "parameters", "turbulence", "gusts", "sensor_noise")
+        before = episode_rngs(23, legacy)
+        after = episode_rngs(23)
+        for name in legacy:
+            np.testing.assert_array_equal(before[name].random(8), after[name].random(8))
+
     def test_matches_make_rng(self) -> None:
         rngs = episode_rngs(11)
         for name in DEFAULT_STREAMS:
