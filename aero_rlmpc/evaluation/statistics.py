@@ -18,6 +18,7 @@ N_PERMUTATIONS = 10_000
 EXACT_PERMUTATION_MAX_N = 16
 EXACT_PERMUTATION_LIMIT = 20
 HODGES_LEHMANN_EXACT_MAX_N = 50
+TRIM_PROPORTION = 0.2
 NONINFERIORITY_ALPHA = 0.025
 _CHUNK_ELEMENTS = 2_000_000
 _TOLERANCE = 1e-12
@@ -372,6 +373,161 @@ def mean_difference_test(
     return MeanDifferenceResult(
         profile=difference_profile(d),
         mean_difference=float(np.mean(d)),
+        ci_low=low,
+        ci_high=high,
+        confidence=level,
+        n_bootstrap=resamples,
+        p_value=p_value,
+        permutation_method=method,
+        n_permutations=used,
+    )
+
+
+@dataclass(frozen=True)
+class PairedTTestResult(_Result):
+    profile: DifferenceProfile
+    mean_difference: float
+    statistic: float
+    df: float
+    p_value: float
+    ci_low: float
+    ci_high: float
+    confidence: float
+
+
+def paired_t_test(
+    first: ArrayLike, second: ArrayLike, confidence: float = CONFIDENCE
+) -> PairedTTestResult:
+    """Sensitivity analysis for the mean estimand: two-sided paired t-test (first - second).
+
+    Wraps ``scipy.stats.ttest_rel`` and its t-based interval for the mean difference. It needs
+    at least two pairs. When every difference is equal up to rounding (relative 1e-12) the
+    variance is zero: a zero difference
+    gives a NaN statistic and p = 1, a nonzero one an infinite statistic and p = 0, and the
+    interval collapses to the mean.
+    """
+    left, right = _values("first", first, 2), _values("second", second, 2)
+    if left.shape != right.shape:
+        raise ValueError(f"paired samples differ in length: {left.size} != {right.size}")
+    level = _confidence(confidence)
+    d = left - right
+    mean = float(np.mean(d))
+    scale = _TOLERANCE * max(1.0, float(np.max(np.abs(d))))
+    if np.ptp(d) <= scale:
+        zero = abs(mean) <= scale
+        return PairedTTestResult(
+            profile=difference_profile(d),
+            mean_difference=mean,
+            statistic=math.nan if zero else math.copysign(math.inf, mean),
+            df=float(d.size - 1),
+            p_value=1.0 if zero else 0.0,
+            ci_low=mean,
+            ci_high=mean,
+            confidence=level,
+        )
+    outcome = stats.ttest_rel(left, right)
+    interval = outcome.confidence_interval(level)
+    return PairedTTestResult(
+        profile=difference_profile(d),
+        mean_difference=mean,
+        statistic=float(outcome.statistic),
+        df=float(outcome.df),
+        p_value=float(outcome.pvalue),
+        ci_low=float(interval.low),
+        ci_high=float(interval.high),
+        confidence=level,
+    )
+
+
+@dataclass(frozen=True)
+class TrimmedMeanResult(_Result):
+    profile: DifferenceProfile
+    proportion: float
+    n_trimmed_per_side: int
+    trimmed_mean_difference: float
+    ci_low: float
+    ci_high: float
+    confidence: float
+    n_bootstrap: int
+    p_value: float
+    permutation_method: str
+    n_permutations: int
+
+
+def _trim_proportion(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError(f"proportion must be a number, got {type(value).__name__}")
+    if not 0.0 <= value < 0.5:
+        raise ValueError(f"proportion must lie in [0, 0.5), got {value}")
+    return float(value)
+
+
+def _trimmed_sign_flip_p_value(
+    d: NDArray[np.float64],
+    proportion: float,
+    rng: np.random.Generator,
+    exact_max_n: int,
+    n_permutations: int,
+) -> tuple[float, str, int]:
+    n = d.size
+    observed = abs(float(stats.trim_mean(d, proportion))) - _TOLERANCE * max(
+        1.0, float(np.sum(np.abs(d)))
+    )
+    if n <= exact_max_n:
+        bits = np.arange(n)
+        extreme = 0
+        block = max(1, _CHUNK_ELEMENTS // n)
+        for start in range(0, 2**n, block):
+            patterns = (np.arange(start, min(start + block, 2**n))[:, None] >> bits) & 1
+            statistic = stats.trim_mean((2.0 * patterns - 1.0) * d, proportion, axis=1)
+            extreme += int(np.sum(np.abs(statistic) >= observed))
+        return extreme / 2**n, "exact", 2**n
+    extreme = 0
+    for size in _chunks(n_permutations, n):
+        flips = (2.0 * rng.integers(0, 2, size=(size, n)) - 1.0) * d
+        extreme += int(np.sum(np.abs(stats.trim_mean(flips, proportion, axis=1)) >= observed))
+    return (1 + extreme) / (1 + n_permutations), "monte_carlo", n_permutations
+
+
+def trimmed_mean_test(
+    first: ArrayLike,
+    second: ArrayLike,
+    rng: Seed,
+    *,
+    proportion: float = TRIM_PROPORTION,
+    n_bootstrap: int = N_BOOTSTRAP,
+    n_permutations: int = N_PERMUTATIONS,
+    exact_max_n: int = EXACT_PERMUTATION_MAX_N,
+    confidence: float = CONFIDENCE,
+) -> TrimmedMeanResult:
+    """Sensitivity analysis for the mean estimand: trimmed mean of the paired differences.
+
+    The statistic is ``scipy.stats.trim_mean(first - second, proportion)``, which cuts
+    ``int(proportion * n)`` differences from each tail. The interval is the percentile
+    bootstrap of that statistic. The two-sided test is the paired sign-flip permutation test
+    of the trimmed mean, exact when n <= ``exact_max_n`` and otherwise Monte Carlo with the
+    +1 corrected p-value.
+    """
+    generator = _generator(rng)
+    d = _differences(first, second)
+    trim = _trim_proportion(proportion)
+    level = _confidence(confidence)
+    resamples = _integer("n_bootstrap", n_bootstrap, 1)
+    permutations = _integer("n_permutations", n_permutations, 1)
+    threshold = _integer("exact_max_n", exact_max_n, 0)
+    if threshold > EXACT_PERMUTATION_LIMIT:
+        raise ValueError(f"exact_max_n must not exceed {EXACT_PERMUTATION_LIMIT}, got {threshold}")
+    boot = []
+    for size in _chunks(resamples, d.size):
+        indices = generator.integers(0, d.size, size=(size, d.size))
+        boot.append(stats.trim_mean(d[indices], trim, axis=1))
+    low, high = _percentile_ci(np.concatenate(boot), level)
+    p_value, method, used = _trimmed_sign_flip_p_value(d, trim, generator, threshold, permutations)
+    return TrimmedMeanResult(
+        profile=difference_profile(d),
+        proportion=trim,
+        n_trimmed_per_side=int(trim * d.size),
+        trimmed_mean_difference=float(stats.trim_mean(d, trim)),
         ci_low=low,
         ci_high=high,
         confidence=level,
