@@ -1,3 +1,4 @@
+from aero_rlmpc.visualization.animation import AnimationUnavailableError, save_animation
 from aero_rlmpc.visualization.plots import (
     HELD_OUT_SPLITS,
     ID_SPLIT,
@@ -24,6 +25,14 @@ from aero_rlmpc.visualization.style import (
     count_caption,
     save_figure,
 )
+from aero_rlmpc.visualization.trajectories import (
+    EpisodeTrajectory,
+    replay_controllers,
+    replay_episode,
+    time_series_figure,
+    trajectory_caption,
+    trajectory_figure,
+)
 
 __all__ = [
     "CONTROLLER_STYLES",
@@ -33,8 +42,10 @@ __all__ = [
     "METRIC_LABELS",
     "TIER_NOTES",
     "TIER_TITLES",
+    "AnimationUnavailableError",
     "ControllerStyle",
     "DistributionGroup",
+    "EpisodeTrajectory",
     "ablation_effects_figure",
     "compute_cost_figure",
     "controller_style",
@@ -45,7 +56,13 @@ __all__ = [
     "learning_curve_figure",
     "metric_distribution_figure",
     "metric_label",
+    "replay_controllers",
+    "replay_episode",
+    "save_animation",
     "save_figure",
     "sensitivity_figure",
     "success_rate_figure",
+    "time_series_figure",
+    "trajectory_caption",
+    "trajectory_figure",
 ]
