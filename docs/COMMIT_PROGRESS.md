@@ -5,8 +5,8 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 101 |
-| Latest completed milestone | M11, Visualization and dashboard. M10 experiment tooling is complete; the experiment runs themselves are pending on the author's computer |
+| Total meaningful commits completed | 109 |
+| Latest completed milestone | M12, Documentation and paper. M10 experiment tooling is complete; the experiment runs themselves are pending on the author's computer |
 | Date of latest recorded milestone (EST) | 2026-12-03 |
 
 ## Commits per milestone
@@ -27,9 +27,9 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M9 | Evaluation and statistics | 28 | 10 |
 | M10 | Experiments | 24 | 9 |
 | M11 | Visualization and dashboard | 24 | 8 |
-| M12 | Documentation and paper | 20 | 0 |
+| M12 | Documentation and paper | 20 | 8 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **101** |
+| | **Total** | **300** | **109** |
 
 ## M0 commits
 
@@ -172,6 +172,17 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 7. `docs: document dashboard and figure workflow`
 8. `docs: record M11 progress in commit tracker`
 
+## M12 commits
+
+1. `docs: add verified reference audit and bibliography`
+2. `docs: add architecture guide`
+3. `docs: add reproducibility guide`
+4. `docs: add paper draft with pending results`
+5. `docs: add citation metadata`
+6. `test: check documentation links, citations and attribution`
+7. `docs: document M12 in README`
+8. `docs: record reference audit decision and M12 progress`
+
 ## CI status
 
 - M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
@@ -187,7 +198,8 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 - M10 runs (author's computer, see `docs/RUNNING_EXPERIMENTS.md`): re-measure throughput, decide the budget, run the pilot on validation seeds, fill `docs/FROZEN_CONFIG.md`, then run the main experiment, ablations and sensitivity analysis, and commit only the summaries.
 - M10 pilot questions already recorded: C1 re-tuning with disturbances on, and PPO stability settings (validation seeds only).
 - M11 figures and the dashboard are generated from committed summaries once the experiment runs exist.
-- Milestones M12 and M13 have not started.
+- Paper results remain `[pending]` until the experiment runs finish.
+- M13 has not started.
 
 ## Counting rules
 
