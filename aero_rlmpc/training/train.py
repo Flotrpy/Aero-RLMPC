@@ -14,6 +14,7 @@ from stable_baselines3.common.callbacks import CallbackList
 from stable_baselines3.common.vec_env import VecEnv
 from torch import nn
 
+from aero_rlmpc.controllers.residual import ResidualConfig, residual_config_to_mapping
 from aero_rlmpc.envs import default_config_dir
 from aero_rlmpc.evaluation.manifest import (
     STATUS_COMPLETED,
@@ -49,11 +50,16 @@ from aero_rlmpc.training.envs import (
     make_validation_vec_env,
     validation_seeds,
 )
-from aero_rlmpc.training.hybrid_config import HybridTrainingConfig
+from aero_rlmpc.training.hybrid_config import (
+    HybridTrainingConfig,
+    hybrid_config_to_mapping,
+    load_hybrid_config,
+)
 from aero_rlmpc.utils import ConfigError, config_hash, load_seed_splits, load_yaml, validate_seed
 from aero_rlmpc.utils.seeding import seed_everything
 
 CONTROLLER_PPO = "ppo"
+CONTROLLER_HYBRID = "hybrid"
 ACTIVATION_FUNCTIONS: Mapping[str, type[nn.Module]] = {"tanh": nn.Tanh, "relu": nn.ReLU}
 
 _ENV_CONFIG_FILES = (
@@ -64,7 +70,8 @@ _ENV_CONFIG_FILES = (
     "vehicle_randomization",
     "splits",
 )
-_CONFIG_HEADER = "# Resolved PPO training configuration written by scripts/train.py.\n"
+_CONTROLLER_CONFIG_FILES = ("mpc", "baseline")
+_CONFIG_HEADER = "# Resolved training configuration written by scripts/train.py.\n"
 
 
 @dataclass(frozen=True)
@@ -77,13 +84,20 @@ class TrainingResult:
 
 
 def resolved_config(
-    config: PPOTrainingConfig, config_dir: str | os.PathLike[str] | None = None
+    config: PPOTrainingConfig,
+    config_dir: str | os.PathLike[str] | None = None,
+    residual: ResidualConfig | None = None,
 ) -> dict[str, Any]:
     root = default_config_dir() if config_dir is None else Path(config_dir)
-    return {
-        "ppo": ppo_config_to_mapping(config),
-        "env": {name: load_yaml(root / "env" / f"{name}.yaml") for name in _ENV_CONFIG_FILES},
-    }
+    resolved: dict[str, Any] = {"ppo": ppo_config_to_mapping(config)}
+    if residual is not None:
+        resolved["residual"] = residual_config_to_mapping(residual)
+        resolved["controllers"] = {
+            name: load_yaml(root / "controllers" / f"{name}.yaml")
+            for name in _CONTROLLER_CONFIG_FILES
+        }
+    resolved["env"] = {name: load_yaml(root / "env" / f"{name}.yaml") for name in _ENV_CONFIG_FILES}
+    return resolved
 
 
 def policy_kwargs(config: PPOTrainingConfig) -> dict[str, Any]:
@@ -152,9 +166,35 @@ def train_ppo(
     resume: bool = False,
     controller: str = CONTROLLER_PPO,
 ) -> TrainingResult:
+    return _train(config, None, training_seed, run_dir, config_dir, resume, controller)
+
+
+def train_hybrid(
+    config: HybridTrainingConfig,
+    training_seed: int,
+    run_dir: str | os.PathLike[str],
+    config_dir: str | os.PathLike[str] | None = None,
+    resume: bool = False,
+    controller: str = CONTROLLER_HYBRID,
+) -> TrainingResult:
+    if not isinstance(config, HybridTrainingConfig):
+        raise TypeError(f"config must be a HybridTrainingConfig, got {type(config).__name__}")
+    return _train(config.ppo, config, training_seed, run_dir, config_dir, resume, controller)
+
+
+def _train(
+    config: PPOTrainingConfig,
+    hybrid: HybridTrainingConfig | None,
+    training_seed: int,
+    run_dir: str | os.PathLike[str],
+    config_dir: str | os.PathLike[str] | None,
+    resume: bool,
+    controller: str,
+) -> TrainingResult:
     seed = validate_seed(training_seed)
     run_path = Path(run_dir)
-    resolved = resolved_config(config, config_dir)
+    residual = None if hybrid is None else hybrid.residual
+    resolved = resolved_config(config, config_dir, residual)
     checkpoint: Checkpoint | None = None
     if resume:
         previous = read_manifest(run_path)
@@ -189,12 +229,18 @@ def train_ppo(
                 "training_episode_seed_offset": TRAINING_SEED_OFFSET,
                 "training_episode_seed_span": TRAINING_SEED_SPAN,
                 "seed_splits": _seed_split_details(config_dir),
+                **({} if residual is None else {"residual": residual_config_to_mapping(residual)}),
             },
         )
     run_path.mkdir(parents=True, exist_ok=True)
     with open(run_path / CONFIG_FILE, "w", encoding="utf-8", newline="") as handle:
         handle.write(_CONFIG_HEADER)
-        yaml.safe_dump({"ppo": ppo_config_to_mapping(config)}, handle, sort_keys=False)
+        document = (
+            {"ppo": ppo_config_to_mapping(config)}
+            if hybrid is None
+            else hybrid_config_to_mapping(hybrid)
+        )
+        yaml.safe_dump(document, handle, sort_keys=False)
     write_manifest(run_path, manifest)
 
     deterministic = torch.are_deterministic_algorithms_enabled()
@@ -207,11 +253,16 @@ def train_ppo(
         config_dir=config_dir,
         segment=manifest.resumes,
         normalization_path=None if checkpoint is None else checkpoint.normalization_path,
+        residual=residual,
     )
-    validation_env = make_validation_vec_env(config, train_env, config_dir)
+    validation_env = make_validation_vec_env(config, train_env, config_dir, residual=residual)
     try:
         if checkpoint is None:
-            model = build_model(config, train_env, seed)
+            model = (
+                build_model(config, train_env, seed)
+                if hybrid is None
+                else build_hybrid_model(hybrid, train_env, seed)
+            )
             remaining = config.total_timesteps
         else:
             model = PPO.load(checkpoint.model_path, env=train_env, device=config.device)
@@ -260,3 +311,7 @@ def train_ppo(
 
 def load_run_config(run_dir: str | os.PathLike[str]) -> PPOTrainingConfig:
     return load_ppo_config(Path(run_dir) / CONFIG_FILE)
+
+
+def load_hybrid_run_config(run_dir: str | os.PathLike[str]) -> HybridTrainingConfig:
+    return load_hybrid_config(Path(run_dir) / CONFIG_FILE)

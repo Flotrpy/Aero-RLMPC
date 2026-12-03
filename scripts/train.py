@@ -5,20 +5,40 @@ import csv
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 from aero_rlmpc.evaluation.manifest import read_manifest
 from aero_rlmpc.training import (
+    CONTROLLER_HYBRID,
     CONTROLLER_PPO,
     CURVE_FILE,
     TrainingResult,
+    load_hybrid_config,
+    load_hybrid_run_config,
     load_ppo_config,
     load_run_config,
+    train_hybrid,
     train_ppo,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "controllers" / "ppo.yaml"
-CONTROLLERS: dict[str, Callable[..., TrainingResult]] = {CONTROLLER_PPO: train_ppo}
+DEFAULT_CONFIGS = {
+    CONTROLLER_PPO: DEFAULT_CONFIG,
+    CONTROLLER_HYBRID: REPO_ROOT / "configs" / "controllers" / "hybrid.yaml",
+}
+CONTROLLERS: dict[str, Callable[..., TrainingResult]] = {
+    CONTROLLER_PPO: train_ppo,
+    CONTROLLER_HYBRID: train_hybrid,
+}
+CONFIG_LOADERS: dict[str, Callable[..., Any]] = {
+    CONTROLLER_PPO: load_ppo_config,
+    CONTROLLER_HYBRID: load_hybrid_config,
+}
+RUN_CONFIG_LOADERS: dict[str, Callable[..., Any]] = {
+    CONTROLLER_PPO: load_run_config,
+    CONTROLLER_HYBRID: load_hybrid_run_config,
+}
 _RESUME_IN_PLACE = ""
 
 
@@ -30,7 +50,9 @@ def build_parser() -> argparse.ArgumentParser:
         )
     )
     parser.add_argument(
-        "--config", type=Path, help="controller YAML (default: configs/controllers/ppo.yaml)"
+        "--config",
+        type=Path,
+        help="controller YAML (default: configs/controllers/<controller>.yaml)",
     )
     parser.add_argument("--controller", choices=sorted(CONTROLLERS), default=None)
     parser.add_argument("--seed", type=int, default=None, help="training seed (default 0)")
@@ -91,7 +113,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if given is not None and given != stored:
                     parser.error(f"run {run_dir} used {name} {stored!r}, not {given!r}")
             seed, controller = manifest.training_seed, manifest.controller
-            config = load_run_config(run_dir)
+            if controller not in CONTROLLERS:
+                parser.error(f"run {run_dir} holds an unsupported controller {controller!r}")
+            config = RUN_CONFIG_LOADERS[controller](run_dir)
             config_dir = args.config_dir if args.config_dir is not None else manifest.config_dir
         else:
             seed = 0 if args.seed is None else args.seed
@@ -100,7 +124,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             overrides = list(args.override)
             if args.total_timesteps is not None:
                 overrides.append(f"ppo.training.total_timesteps={args.total_timesteps}")
-            config = load_ppo_config(args.config or DEFAULT_CONFIG, overrides)
+            config = CONFIG_LOADERS[controller](
+                args.config or DEFAULT_CONFIGS[controller], overrides
+            )
             config_dir = args.config_dir or REPO_ROOT / "configs"
         result = CONTROLLERS[controller](
             config, seed, run_dir, config_dir=config_dir, resume=resuming, controller=controller

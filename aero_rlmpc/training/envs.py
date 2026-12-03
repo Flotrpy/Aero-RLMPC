@@ -11,7 +11,14 @@ import gymnasium as gym
 import numpy as np
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv, VecNormalize
 
-from aero_rlmpc.envs import ActionRescaleWrapper, default_config_dir, make_env
+from aero_rlmpc.controllers.mpc import load_mpc_controller
+from aero_rlmpc.controllers.residual import ResidualConfig
+from aero_rlmpc.envs import (
+    ActionRescaleWrapper,
+    ResidualActionWrapper,
+    default_config_dir,
+    make_env,
+)
 from aero_rlmpc.training.config import PPOTrainingConfig
 from aero_rlmpc.utils import ConfigError, load_seed_splits, validate_seed
 
@@ -51,6 +58,16 @@ class EpisodeSeedWrapper(gym.Wrapper[Any, Any, Any, Any]):
         return self.env.reset(seed=seed, options=merged)
 
 
+def _policy_interface(
+    env: gym.Env[Any, Any],
+    config_dir: str | os.PathLike[str] | None,
+    residual: ResidualConfig | None,
+) -> gym.Env[Any, Any]:
+    if residual is None:
+        return ActionRescaleWrapper(env)
+    return ResidualActionWrapper(env, load_mpc_controller(config_dir), residual)
+
+
 @dataclass(frozen=True)
 class TrainingEnvFactory:
     split: str
@@ -58,11 +75,12 @@ class TrainingEnvFactory:
     training_seed: int
     env_index: int
     segment: int
+    residual: ResidualConfig | None = None
 
     def __call__(self) -> gym.Env[Any, Any]:
         seeds = TrainingEpisodeSeeds(self.training_seed, self.env_index, self.segment)
         env = EpisodeSeedWrapper(make_env(self.split, self.config_dir), seeds)
-        return ActionRescaleWrapper(env)
+        return _policy_interface(env, self.config_dir, self.residual)
 
 
 @dataclass(frozen=True)
@@ -70,10 +88,11 @@ class ValidationEnvFactory:
     split: str
     config_dir: str | os.PathLike[str] | None
     seeds: tuple[int, ...]
+    residual: ResidualConfig | None = None
 
     def __call__(self) -> gym.Env[Any, Any]:
         env = EpisodeSeedWrapper(make_env(self.split, self.config_dir), itertools.cycle(self.seeds))
-        return ActionRescaleWrapper(env)
+        return _policy_interface(env, self.config_dir, self.residual)
 
 
 def validation_seeds(
@@ -101,6 +120,7 @@ def make_training_vec_env(
     n_envs: int | None = None,
     segment: int = 0,
     normalization_path: str | os.PathLike[str] | None = None,
+    residual: ResidualConfig | None = None,
 ) -> VecNormalize:
     count = config.n_envs if n_envs is None else n_envs
     if isinstance(count, bool) or not isinstance(count, int) or count < 1:
@@ -108,7 +128,8 @@ def make_training_vec_env(
     seed = validate_seed(training_seed)
     conditions = config.train_split if split is None else split
     factories = [
-        TrainingEnvFactory(conditions, config_dir, seed, index, segment) for index in range(count)
+        TrainingEnvFactory(conditions, config_dir, seed, index, segment, residual)
+        for index in range(count)
     ]
     venv: VecEnv = (
         SubprocVecEnv(factories) if config.vec_env == "subproc" else DummyVecEnv(factories)
@@ -134,10 +155,11 @@ def make_validation_vec_env(
     config_dir: str | os.PathLike[str] | None = None,
     split: str | None = None,
     seed_split: str = VALIDATION_SEED_SPLIT,
+    residual: ResidualConfig | None = None,
 ) -> VecNormalize:
     seeds = validation_seeds(config.eval_episodes, config_dir, seed_split)
     conditions = config.validation_split if split is None else split
-    venv = DummyVecEnv([ValidationEnvFactory(conditions, config_dir, seeds)])
+    venv = DummyVecEnv([ValidationEnvFactory(conditions, config_dir, seeds, residual)])
     validation = VecNormalize(
         venv,
         training=False,

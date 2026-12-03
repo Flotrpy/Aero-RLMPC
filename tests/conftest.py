@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import shutil
 import textwrap
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import yaml
 
 from aero_rlmpc.controllers.residual import ResidualConfig
 from aero_rlmpc.training.config import PPOTrainingConfig
@@ -46,3 +48,18 @@ def tiny_config() -> PPOTrainingConfig:
 @pytest.fixture
 def tiny_hybrid_config(tiny_config: PPOTrainingConfig) -> HybridTrainingConfig:
     return HybridTrainingConfig(tiny_config, ResidualConfig())
+
+
+@pytest.fixture(scope="session")
+def fast_configs(repo_root: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    configs = tmp_path_factory.mktemp("fast_configs") / "configs"
+    shutil.copytree(repo_root / "configs", configs)
+    path = configs / "controllers" / "mpc.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    document["mpc"]["horizon"] = 5
+    path.write_text(yaml.safe_dump(document), encoding="utf-8")
+    path = configs / "env" / "default.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    document["env"]["timing"]["t_max"] = 2.0
+    path.write_text(yaml.safe_dump(document), encoding="utf-8")
+    return configs
