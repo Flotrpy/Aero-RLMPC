@@ -143,6 +143,10 @@ class MPCController(Controller):
         self._plan = np.empty((0, ACTION_DIM))
         self._baseline.reset(seed)
 
+    def set_previous_action(self, action: ArrayLike) -> None:
+        """Replace u_{k-1} (linearization point and Delta-u reference) by the applied action."""
+        self._previous = clip_action(action)
+
     def solve(self, observation: ArrayLike) -> MPCSolution:
         obs = as_observation(observation)
         estimate = obs[:STATE_DIM]

@@ -150,6 +150,45 @@ def test_previous_action_follows_the_applied_action(controller: MPCController) -
     np.testing.assert_array_equal(controller.previous_action, action)
 
 
+def test_set_previous_action_replaces_the_linearization_point(controller: MPCController) -> None:
+    applied = np.array([0.7, -0.25])
+    controller.act(SEQUENCE[0])
+    controller.set_previous_action(applied)
+    np.testing.assert_array_equal(controller.previous_action, applied)
+    controller.set_previous_action([2.0, -3.0])
+    np.testing.assert_array_equal(controller.previous_action, [1.0, -1.0])
+    controller.set_previous_action(applied)
+    follower = MPCController.from_config(CONFIG, EnvConfig(), BaselineGains())
+    follower.act(SEQUENCE[0])
+    follower.set_previous_action(applied)
+    plain = MPCController.from_config(CONFIG, EnvConfig(), BaselineGains())
+    plain.act(SEQUENCE[0])
+    steered = controller.act(SEQUENCE[1])[0]
+    np.testing.assert_array_equal(steered, follower.act(SEQUENCE[1])[0])
+    assert not np.array_equal(steered, plain.act(SEQUENCE[1])[0])
+
+
+@pytest.mark.parametrize("action", [[0.5], [0.5, np.nan], [[0.5, 0.0]], [np.inf, 0.0]])
+def test_set_previous_action_rejects_malformed_actions(
+    controller: MPCController, action: list[object]
+) -> None:
+    before = controller.previous_action
+    with pytest.raises(ValueError, match="action"):
+        controller.set_previous_action(action)  # type: ignore[arg-type]
+    np.testing.assert_array_equal(controller.previous_action, before)
+
+
+def test_feeding_back_the_solved_action_leaves_standalone_behaviour_unchanged() -> None:
+    free = MPCController.from_config(CONFIG, EnvConfig(), BaselineGains())
+    fed = MPCController.from_config(CONFIG, EnvConfig(), BaselineGains())
+    for sample in SEQUENCE:
+        expected, _ = free.act(sample)
+        action, _ = fed.act(sample)
+        fed.set_previous_action(action)
+        np.testing.assert_array_equal(action, expected)
+        np.testing.assert_array_equal(fed.previous_action, free.previous_action)
+
+
 def test_time_to_go_is_ignored() -> None:
     first = MPCController.from_config(CONFIG, EnvConfig(), BaselineGains())
     second = MPCController.from_config(CONFIG, EnvConfig(), BaselineGains())
