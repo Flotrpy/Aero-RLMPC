@@ -15,6 +15,7 @@ from aero_rlmpc.visualization import (
     save_figure,
 )
 from aero_rlmpc.visualization.style import (
+    figure_png,
     finish_figure,
     new_figure,
     offsets,
@@ -116,3 +117,10 @@ def test_save_figure_deduplicates_and_validates_formats(tmp_path: Path) -> None:
         save_figure(figure, tmp_path / "none", [])
     with pytest.raises(ValueError, match=r"unknown figure formats \['svg'\]"):
         save_figure(figure, tmp_path / "bad", ["png", "svg"])
+
+
+def test_figure_png_returns_png_bytes_without_touching_disk() -> None:
+    figure = new_figure(3.0, 2.0)
+    figure.subplots().plot([0, 1], [1, 0])
+    data = figure_png(figure, dpi=50)
+    assert data.startswith(b"\x89PNG")

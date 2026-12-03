@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import os
 import textwrap
 from collections.abc import Iterable, Sequence
@@ -128,3 +129,9 @@ def slot_width(count: int, width: float = 0.8) -> float:
 def offsets(count: int, width: float = 0.8) -> np.ndarray:
     slot = slot_width(count, width)
     return (np.arange(count) + 0.5) * slot - width / 2
+
+
+def figure_png(figure: Figure, dpi: int = DPI) -> bytes:
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=dpi)
+    return buffer.getvalue()

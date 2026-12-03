@@ -265,6 +265,87 @@ def overview(data: ExperimentData) -> Overview:
     )
 
 
+SUCCESS_DISPLAY = (
+    "controller",
+    "split",
+    "level",
+    "training_seed",
+    "n_training_seeds",
+    "n_episodes",
+    "successes",
+    "rate",
+    "wilson_low",
+    "wilson_high",
+)
+FAILURE_DISPLAY = ("controller", "split", "category", "count", "fraction", "n_pooled_episodes")
+METRIC_DISPLAY = (
+    "controller",
+    "split",
+    "metric",
+    "n_training_seeds",
+    "n_episodes",
+    "n_valid",
+    "n_excluded",
+    "mean",
+    "sd",
+    "median",
+    "iqr",
+)
+TRAINING_DISPLAY = (
+    "controller",
+    "training_seed",
+    "status",
+    "n_training_seeds",
+    "n_episodes",
+    "final_step",
+    "steps_to_threshold",
+    "auc",
+    "final_success",
+)
+STATISTICS_DISPLAY = (
+    "test_id",
+    "split",
+    "metric",
+    "procedure",
+    "n_training_seeds",
+    "n_training_seeds_second",
+    "n_episodes",
+    "estimate",
+    "ci_low",
+    "ci_high",
+    "p_value",
+    "holm_adjusted",
+    "rejected",
+    "status",
+)
+
+
+def _display(
+    data: ExperimentData, name: str, condition: str, columns: tuple[str, ...]
+) -> pd.DataFrame:
+    table = data.tables.get(name)
+    if table is None:
+        return pd.DataFrame(columns=list(columns))
+    return filter_condition(table, condition)[list(columns)]
+
+
+def success_rows(data: ExperimentData, condition: str) -> pd.DataFrame:
+    return _display(data, "success_rates", condition, SUCCESS_DISPLAY)
+
+
+def failure_rows(data: ExperimentData, condition: str) -> pd.DataFrame:
+    return _display(data, "failure_categories", condition, FAILURE_DISPLAY)
+
+
+def training_rows(data: ExperimentData, condition: str) -> pd.DataFrame:
+    return _display(data, "learning_efficiency", condition, TRAINING_DISPLAY)
+
+
+def metric_rows(data: ExperimentData, condition: str, tiers: tuple[str, ...]) -> pd.DataFrame:
+    rows = filter_condition(data.tables["descriptive"], condition)
+    return rows[rows["tier"].isin(tiers)][list(METRIC_DISPLAY)].reset_index(drop=True)
+
+
 def comparison_rows(data: ExperimentData, condition: str, role: str = "primary") -> pd.DataFrame:
     table = data.tables.get("comparisons")
     if table is None:
@@ -274,4 +355,6 @@ def comparison_rows(data: ExperimentData, condition: str, role: str = "primary")
 
 
 def statistics_rows(data: ExperimentData) -> pd.DataFrame | None:
-    return data.tables["hypothesis_tests"] if data.has("hypothesis_tests") else None
+    if not data.has("hypothesis_tests"):
+        return None
+    return data.tables["hypothesis_tests"][list(STATISTICS_DISPLAY)]

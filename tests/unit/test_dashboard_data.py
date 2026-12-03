@@ -10,18 +10,27 @@ import pytest
 from aero_rlmpc.experiments.analysis import SUCCESS_COLUMNS
 from aero_rlmpc.utils import ConfigError
 from aero_rlmpc.visualization.dashboard_data import (
+    FAILURE_DISPLAY,
+    METRIC_DISPLAY,
     NO_RESULTS_MESSAGE,
     PAGE_FIGURES,
     REQUIRED_TABLES,
+    STATISTICS_DISPLAY,
+    SUCCESS_DISPLAY,
     TABLE_COLUMNS,
+    TRAINING_DISPLAY,
     ExperimentData,
     comparison_rows,
     discover_experiments,
+    failure_rows,
     filter_condition,
     load_experiment,
+    metric_rows,
     overview,
     read_table,
     statistics_rows,
+    success_rows,
+    training_rows,
     trajectory_files,
     trajectory_index,
     trajectory_stem,
@@ -181,7 +190,7 @@ def test_statistics_rows_are_none_without_hypothesis_tests(summary_dir: Path) ->
     data = load_experiment(summary_dir)
     rows = statistics_rows(data)
     assert rows is not None
-    assert {"H1", "H2"} <= set(rows["hypothesis"])
+    assert {"H1:id_test"} <= set(rows["test_id"])
     bare = ExperimentData("x", Path("."), {"success_rates": data.tables["success_rates"]})
     assert statistics_rows(bare) is None
 
@@ -227,3 +236,30 @@ def test_messages_and_page_figures_are_consistent() -> None:
     assert NO_RESULTS_MESSAGE == "No experiment results yet — see docs/RUNNING_EXPERIMENTS.md."
     for names in PAGE_FIGURES.values():
         assert set(names) <= set(FIGURE_SPECS)
+
+
+def test_page_rows_select_display_columns_for_a_condition(summary_dir: Path) -> None:
+    data = load_experiment(summary_dir)
+    success = success_rows(data, "nominal")
+    assert list(success.columns) == list(SUCCESS_DISPLAY)
+    assert len(success) == len(data.tables["success_rates"])
+    assert success_rows(data, "other").empty
+    failures = failure_rows(data, "nominal")
+    assert list(failures.columns) == list(FAILURE_DISPLAY)
+    assert not failures.empty
+    training = training_rows(data, "nominal")
+    assert set(training["controller"]) == {"ppo", "hybrid"}
+    secondary = metric_rows(data, "nominal", ("secondary",))
+    assert list(secondary.columns) == list(METRIC_DISPLAY)
+    assert secondary["metric"].str.startswith("touchdown").all()
+    both = metric_rows(data, "nominal", ("primary", "secondary"))
+    assert {"success", "touchdown_miss"} <= set(both["metric"])
+
+
+def test_page_rows_are_empty_for_absent_tables(summary_dir: Path) -> None:
+    data = load_experiment(summary_dir)
+    bare = ExperimentData("x", Path("."), {"success_rates": data.tables["success_rates"]})
+    assert training_rows(bare, "nominal").empty
+    assert list(training_rows(bare, "nominal").columns) == list(TRAINING_DISPLAY)
+    assert failure_rows(bare, "nominal").empty
+    assert list(statistics_rows(data).columns) == list(STATISTICS_DISPLAY)
