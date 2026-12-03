@@ -88,4 +88,4 @@ Two levels are kept apart everywhere (see [METHODOLOGY.md](METHODOLOGY.md)): lev
 
 ## Provenance
 
-Each training run writes `manifest.json` (`RunManifest`): configuration hash, git commit and dirty flag, package versions, CPU information, device, seed, timestamps in UTC and America/New_York, steps completed, status and checkpoint list. The experiment manifest summarizes all runs of an experiment.
+Each training run writes `manifest.json` (`RunManifest`): configuration hash, git commit and dirty flag, package versions, CPU information, device, seed, timestamps in UTC and America/New_York, steps completed, status and checkpoint list. The experiment manifest summarizes all runs of an experiment. See [REPRODUCIBILITY.md](REPRODUCIBILITY.md).
