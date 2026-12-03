@@ -1,6 +1,6 @@
 # Reference verification audit
 
-This is the verification gate required by [SPECIFICATION.md](SPECIFICATION.md) (Part II, section I and milestone M12). Every reference of the consolidated list (R1 to R22) was checked against an original or authoritative source before the paper draft in `paper/paper.md` was written. The bibliography [../paper/references.bib](../paper/references.bib) contains only the entries marked verified below.
+This is the verification gate required by [SPECIFICATION.md](SPECIFICATION.md) (Part II, section I and milestone M12). Every reference of the consolidated list (R1 to R22) was checked against an original or authoritative source before the paper draft in [../paper/paper.md](../paper/paper.md) was written. The bibliography [../paper/references.bib](../paper/references.bib) contains only the entries marked verified below.
 
 Audit date: 2026-12-03. Checks were made with `curl` against publisher and proceedings pages, the DOI resolver (doi.org, which answered HTTP 302 for every DOI listed), the Crossref REST API (`https://api.crossref.org/works/<doi>`), the arXiv API and abstract pages, and the official citation pages of the software projects. Full texts of the arXiv papers R3, R4 and R5 and of the ICH E9 guideline were downloaded and read for the content claims used in the paper.
 

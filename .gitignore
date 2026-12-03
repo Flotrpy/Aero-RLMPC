@@ -28,3 +28,6 @@ runs/
 
 .streamlit/secrets.toml
 .env
+
+# Paper build output
+paper/build/

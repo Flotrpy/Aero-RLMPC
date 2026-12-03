@@ -140,7 +140,7 @@ The benchmark files record the machine they were produced on; they describe that
 
 ## What to record with a reported result
 
-For every number in the paper: the experiment name and configuration hash, the git commit of the code, the number of independent training seeds and the number of evaluation episodes (separately), the analysis level (L1 or L2) and the test used. The reproducibility statement of the paper (`paper/paper.md`, section 11) collects these once results exist.
+For every number in the paper: the experiment name and configuration hash, the git commit of the code, the number of independent training seeds and the number of evaluation episodes (separately), the analysis level (L1 or L2) and the test used. The reproducibility statement of the paper ([../paper/paper.md](../paper/paper.md), section 11) collects these once results exist.
 
 ## Known limits of reproducibility
 
