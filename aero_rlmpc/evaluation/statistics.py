@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -539,4 +540,355 @@ def median_difference_test(
         ci_high=float(ordered[n - k]),
         confidence=level,
         achieved_confidence=1.0 - 2.0 * float(cdf[k - 1]),
+    )
+
+
+def _matrix(name: str, values: ArrayLike) -> NDArray[np.float64]:
+    array = np.asarray(values, dtype=np.float64)
+    if array.ndim != 2 or array.size == 0:
+        raise ValueError(f"{name} must be a non-empty (seeds, episodes) matrix")
+    if not np.all(np.isfinite(array)):
+        raise ValueError(f"{name} must be finite")
+    return array
+
+
+@dataclass(frozen=True)
+class PairedBootstrapResult(_Result):
+    n: int
+    n_bootstrap: int
+    confidence: float
+    mean_first: float
+    mean_second: float
+    difference: float
+    first_low: float
+    first_high: float
+    second_low: float
+    second_high: float
+    difference_low: float
+    difference_high: float
+
+
+def paired_bootstrap(
+    first: ArrayLike,
+    second: ArrayLike,
+    rng: Seed,
+    *,
+    n_bootstrap: int = N_BOOTSTRAP,
+    confidence: float = CONFIDENCE,
+) -> PairedBootstrapResult:
+    """Paired episode bootstrap for controllers without training seeds (level L2).
+
+    Every resample draws one set of episode indices that is applied to both controllers, so
+    the pairing is preserved in the intervals of both means and of their difference
+    (first - second). Percentile intervals.
+    """
+    generator = _generator(rng)
+    left, right = _pair(first, second)
+    level = _confidence(confidence)
+    resamples = _integer("n_bootstrap", n_bootstrap, 1)
+    first_means, second_means = [], []
+    for size in _chunks(resamples, left.size):
+        indices = generator.integers(0, left.size, size=(size, left.size))
+        first_means.append(np.mean(left[indices], axis=1))
+        second_means.append(np.mean(right[indices], axis=1))
+    first_boot, second_boot = np.concatenate(first_means), np.concatenate(second_means)
+    first_low, first_high = _percentile_ci(first_boot, level)
+    second_low, second_high = _percentile_ci(second_boot, level)
+    difference_low, difference_high = _percentile_ci(first_boot - second_boot, level)
+    return PairedBootstrapResult(
+        n=int(left.size),
+        n_bootstrap=resamples,
+        confidence=level,
+        mean_first=float(np.mean(left)),
+        mean_second=float(np.mean(right)),
+        difference=float(np.mean(left) - np.mean(right)),
+        first_low=first_low,
+        first_high=first_high,
+        second_low=second_low,
+        second_high=second_high,
+        difference_low=difference_low,
+        difference_high=difference_high,
+    )
+
+
+@dataclass(frozen=True)
+class SeedBootstrapResult(_Result):
+    seeds_per_stratum: tuple[tuple[str, int], ...]
+    n_bootstrap: int
+    confidence: float
+    mean: float
+    mean_low: float
+    mean_high: float
+    iqm: float
+    iqm_low: float
+    iqm_high: float
+
+
+def seed_level_bootstrap(
+    per_seed: Mapping[str, ArrayLike] | ArrayLike,
+    rng: Seed,
+    *,
+    n_bootstrap: int = N_BOOTSTRAP,
+    confidence: float = CONFIDENCE,
+) -> SeedBootstrapResult:
+    """Seed-level stratified bootstrap of per-seed means (level L1; Agarwal et al., 2021).
+
+    ``per_seed`` maps each stratum (split) to the per-seed mean metric of every independent
+    training seed. Each replicate resamples the seeds of every stratum with replacement,
+    independently across strata, pools the resampled values and records their mean and
+    interquartile mean. Percentile intervals; the point estimates use the original pooled
+    values.
+    """
+    generator = _generator(rng)
+    strata = dict(per_seed) if isinstance(per_seed, Mapping) else {"all": per_seed}
+    if not strata:
+        raise ValueError("per_seed must contain at least one stratum")
+    groups = {str(name): _values(f"per_seed[{name!r}]", values) for name, values in strata.items()}
+    level = _confidence(confidence)
+    resamples = _integer("n_bootstrap", n_bootstrap, 1)
+    pooled = np.concatenate(list(groups.values()))
+    weights = _iqm_weights(pooled.size)
+    means, iqms = [], []
+    for size in _chunks(resamples, pooled.size):
+        draws = np.concatenate(
+            [
+                values[generator.integers(0, values.size, size=(size, values.size))]
+                for values in groups.values()
+            ],
+            axis=1,
+        )
+        means.append(np.mean(draws, axis=1))
+        iqms.append(np.sum(np.sort(draws, axis=1) * weights, axis=1) / np.sum(weights))
+    mean_low, mean_high = _percentile_ci(np.concatenate(means), level)
+    iqm_low, iqm_high = _percentile_ci(np.concatenate(iqms), level)
+    return SeedBootstrapResult(
+        seeds_per_stratum=tuple((name, int(values.size)) for name, values in groups.items()),
+        n_bootstrap=resamples,
+        confidence=level,
+        mean=float(np.mean(pooled)),
+        mean_low=mean_low,
+        mean_high=mean_high,
+        iqm=interquartile_mean(pooled),
+        iqm_low=iqm_low,
+        iqm_high=iqm_high,
+    )
+
+
+@dataclass(frozen=True)
+class HierarchicalBootstrapResult(_Result):
+    analysis: str
+    mode: str
+    n_seeds_first: int
+    n_seeds_second: int
+    n_episodes: int
+    n_bootstrap: int
+    confidence: float
+    difference: float
+    ci_low: float
+    ci_high: float
+
+
+def hierarchical_bootstrap(
+    first: ArrayLike,
+    second: ArrayLike,
+    rng: Seed,
+    *,
+    n_bootstrap: int = N_BOOTSTRAP,
+    confidence: float = CONFIDENCE,
+) -> HierarchicalBootstrapResult:
+    """Two-stage (seeds, then episodes within seed) bootstrap: a sensitivity analysis.
+
+    It checks whether the conclusions change when episode-level resampling variation is added
+    to seed-level variation; it makes no claim about being conservative or about the true
+    variance. ``first`` is a (seeds, episodes) matrix of a learned controller. ``second`` is
+    either the (episodes,) vector of a controller without training seeds, giving paired
+    differences on the same episodes ("paired_reference"), or a (seeds, episodes) matrix of
+    another learned controller on the same episode set ("independent_groups"), whose seeds
+    are resampled independently of the first group's. Each replicate resamples seeds with
+    replacement, then, for the j-th resampled seed of each controller, the episodes with
+    replacement using the same episode indices for every controller (slot j). The statistic
+    is the difference of the controllers' grand means (first - second); percentile interval.
+    """
+    generator = _generator(rng)
+    left = _matrix("first", first)
+    paired = np.ndim(second) == 1
+    right = _values("second", second) if paired else _matrix("second", second)
+    if right.shape[-1] != left.shape[1]:
+        raise ValueError("first and second must cover the same number of episodes")
+    level = _confidence(confidence)
+    resamples = _integer("n_bootstrap", n_bootstrap, 1)
+    seeds_first = left.shape[0]
+    seeds_second = seeds_first if paired else right.shape[0]
+    episodes = left.shape[1]
+    slots = max(seeds_first, seeds_second)
+    table = left - right if paired else left
+    estimates = []
+    for size in _chunks(resamples, slots * episodes):
+        chosen_first = generator.integers(0, seeds_first, size=(size, seeds_first))
+        draws = generator.integers(0, episodes, size=(size, slots, episodes))
+        value = np.mean(table[chosen_first[:, :, None], draws[:, :seeds_first, :]], axis=(1, 2))
+        if not paired:
+            chosen_second = generator.integers(0, seeds_second, size=(size, seeds_second))
+            value = value - np.mean(
+                right[chosen_second[:, :, None], draws[:, :seeds_second, :]], axis=(1, 2)
+            )
+        estimates.append(value)
+    low, high = _percentile_ci(np.concatenate(estimates), level)
+    return HierarchicalBootstrapResult(
+        analysis="sensitivity",
+        mode="paired_reference" if paired else "independent_groups",
+        n_seeds_first=seeds_first,
+        n_seeds_second=seeds_second,
+        n_episodes=episodes,
+        n_bootstrap=resamples,
+        confidence=level,
+        difference=float(np.mean(left) - np.mean(right)),
+        ci_low=low,
+        ci_high=high,
+    )
+
+
+def min_attainable_p_signed_rank(n: int) -> float:
+    """Smallest exact two-sided p of a sign-flip or signed-rank test on n nonzero differences."""
+    return min(1.0, 2.0 ** (1 - _integer("n", n, 1)))
+
+
+def min_attainable_p_mann_whitney(n_first: int, n_second: int) -> float:
+    """Smallest exact two-sided Mann-Whitney U p-value for groups of the given sizes."""
+    first, second = _integer("n_first", n_first, 1), _integer("n_second", n_second, 1)
+    return min(1.0, 2.0 / math.comb(first + second, first))
+
+
+@dataclass(frozen=True)
+class SeedPairedResult(_Result):
+    n_seeds: int
+    mean_difference: float
+    ci_low: float
+    ci_high: float
+    confidence: float
+    sign_flip_p_value: float
+    permutation_method: str
+    wilcoxon_pratt: WilcoxonResult
+    min_attainable_p: float
+    profile: DifferenceProfile
+
+
+def seed_paired_comparison(
+    learned: ArrayLike,
+    reference: ArrayLike | float,
+    rng: Seed,
+    *,
+    n_bootstrap: int = N_BOOTSTRAP,
+    n_permutations: int = N_PERMUTATIONS,
+    exact_max_n: int = EXACT_PERMUTATION_MAX_N,
+    confidence: float = CONFIDENCE,
+) -> SeedPairedResult:
+    """Learned vs. non-learned across training seeds (level L1).
+
+    ``learned`` holds one metric per seed and ``reference`` the matching value of the
+    non-learned controller on the identical episodes (a scalar or one value per seed), so
+    d_s = learned_s - reference. Inference is across seeds on {d_s}: percentile bootstrap
+    interval of the mean, exact sign-flip permutation test (Monte Carlo above
+    ``exact_max_n`` seeds) and the Pratt-handled Wilcoxon signed-rank test.
+    ``min_attainable_p`` is the smallest two-sided exact p for this number of seeds.
+    """
+    scores = _values("learned", learned)
+    baseline = np.broadcast_to(np.asarray(reference, dtype=np.float64), scores.shape)
+    outcome = mean_difference_test(
+        scores,
+        baseline,
+        rng,
+        n_bootstrap=n_bootstrap,
+        n_permutations=n_permutations,
+        exact_max_n=exact_max_n,
+        confidence=confidence,
+    )
+    return SeedPairedResult(
+        n_seeds=int(scores.size),
+        mean_difference=outcome.mean_difference,
+        ci_low=outcome.ci_low,
+        ci_high=outcome.ci_high,
+        confidence=outcome.confidence,
+        sign_flip_p_value=outcome.p_value,
+        permutation_method=outcome.permutation_method,
+        wilcoxon_pratt=wilcoxon_signed_rank(scores - baseline, "pratt"),
+        min_attainable_p=min_attainable_p_signed_rank(int(scores.size)),
+        profile=outcome.profile,
+    )
+
+
+def probability_of_improvement(first: ArrayLike, second: ArrayLike) -> float:
+    """P(X > Y) over all pairs of values, ties counting one half (Agarwal et al., 2021)."""
+    left, right = _values("first", first), _values("second", second)
+    difference = left[:, None] - right[None, :]
+    return float(np.mean((difference > 0.0) + 0.5 * (difference == 0.0)))
+
+
+@dataclass(frozen=True)
+class IndependentSeedsResult(_Result):
+    n_first: int
+    n_second: int
+    mean_first: float
+    mean_second: float
+    difference: float
+    ci_low: float
+    ci_high: float
+    confidence: float
+    n_bootstrap: int
+    mann_whitney_u: float
+    mann_whitney_p_value: float
+    welch_t: float
+    welch_p_value: float
+    welch_df: float
+    probability_of_improvement: float
+    min_attainable_p: float
+
+
+def independent_seed_groups(
+    first: ArrayLike,
+    second: ArrayLike,
+    rng: Seed,
+    *,
+    n_bootstrap: int = N_BOOTSTRAP,
+    confidence: float = CONFIDENCE,
+) -> IndependentSeedsResult:
+    """Learned vs. learned: two independent groups of training seeds (level L1).
+
+    Both groups are evaluated on the identical episode set. The interval is the percentile
+    bootstrap of the difference in seed-level means (seeds resampled within each group
+    independently). Tests: two-sided Mann-Whitney U (``scipy.stats.mannwhitneyu``,
+    ``method="auto"``, exact for small tie-free groups) and, as a sensitivity check, Welch's
+    t-test. Each group needs at least two seeds.
+    """
+    generator = _generator(rng)
+    left, right = _values("first", first, 2), _values("second", second, 2)
+    level = _confidence(confidence)
+    resamples = _integer("n_bootstrap", n_bootstrap, 1)
+    differences = []
+    for size in _chunks(resamples, left.size + right.size):
+        mean_left = np.mean(left[generator.integers(0, left.size, size=(size, left.size))], axis=1)
+        mean_right = np.mean(
+            right[generator.integers(0, right.size, size=(size, right.size))], axis=1
+        )
+        differences.append(mean_left - mean_right)
+    low, high = _percentile_ci(np.concatenate(differences), level)
+    rank = stats.mannwhitneyu(left, right, alternative="two-sided")
+    welch = stats.ttest_ind(left, right, equal_var=False)
+    return IndependentSeedsResult(
+        n_first=int(left.size),
+        n_second=int(right.size),
+        mean_first=float(np.mean(left)),
+        mean_second=float(np.mean(right)),
+        difference=float(np.mean(left) - np.mean(right)),
+        ci_low=low,
+        ci_high=high,
+        confidence=level,
+        n_bootstrap=resamples,
+        mann_whitney_u=float(rank.statistic),
+        mann_whitney_p_value=float(rank.pvalue),
+        welch_t=float(welch.statistic),
+        welch_p_value=float(welch.pvalue),
+        welch_df=float(welch.df),
+        probability_of_improvement=probability_of_improvement(left, right),
+        min_attainable_p=min_attainable_p_mann_whitney(left.size, right.size),
     )
