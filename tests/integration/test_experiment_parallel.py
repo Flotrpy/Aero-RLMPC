@@ -25,8 +25,8 @@ def test_independent_seed_jobs_run_in_parallel_spawned_processes(
     parallel_plan = build_plan(
         experiment_config_from_config(document), tmp_path / "parallel", tiny_experiment_configs
     )
-    serial = run_experiment(serial_plan, "all", workers=1)
-    parallel = run_experiment(parallel_plan, "all", workers=2)
+    serial = run_experiment(serial_plan, "all", workers=1, summary_dir=tmp_path / "s1")
+    parallel = run_experiment(parallel_plan, "all", workers=2, summary_dir=tmp_path / "s2")
     assert not serial.failed
     assert not parallel.failed
     assert sorted(item.name for item in serial.outcomes) == sorted(

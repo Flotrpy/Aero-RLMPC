@@ -215,6 +215,8 @@ def test_running_the_script_evaluates_and_records_a_manifest(
         tiny_experiment_configs,
         "--output-root",
         root,
+        "--summary-dir",
+        tmp_path / "summary",
         "--controllers",
         "baseline",
         "mpc",
@@ -223,7 +225,8 @@ def test_running_the_script_evaluates_and_records_a_manifest(
     output = capsys.readouterr().out
     assert "[completed] evaluate nominal/baseline 1 split(s)" in output
     assert "[completed] evaluate nominal/mpc 1 split(s)" in output
-    assert "stages train, evaluate: 2 job(s), 0 failed" in output
+    assert "stages train, evaluate, analyze: 2 job(s), 0 failed" in output
+    assert f"summary report: {tmp_path / 'summary' / 'report.md'}" in output
     assert f"manifest {root / 'experiment_manifest.json'}" in output
     manifest = json.loads((root / "experiment_manifest.json").read_text(encoding="utf-8"))
     assert manifest["experiment"]["name"] == "tiny"

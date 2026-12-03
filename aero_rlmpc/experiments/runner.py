@@ -4,9 +4,7 @@ import dataclasses
 import json
 import multiprocessing
 import os
-import re
 import shutil
-import tempfile
 import time
 import traceback
 from collections.abc import Callable, Mapping, Sequence
@@ -44,6 +42,7 @@ from aero_rlmpc.evaluation.runner import (
     split_seeds,
     write_records,
 )
+from aero_rlmpc.experiments.analysis import AnalysisSettings, analyze_experiment
 from aero_rlmpc.experiments.config import (
     CONTROLLERS,
     LEARNED_CONTROLLERS,
@@ -52,6 +51,22 @@ from aero_rlmpc.experiments.config import (
     TRAINING_FACTORS,
     ExperimentConfig,
     check_against_splits,
+)
+from aero_rlmpc.experiments.layout import (
+    CONFIGS_DIR,
+    EXPERIMENT_MANIFEST,
+    JOB_COMPLETED,
+    JOB_FAILED,
+    JOB_MISSING,
+    JOB_SKIPPED,
+    RUN_NAME,
+    RUNS_DIR,
+    episodes_path,
+    evaluation_dir_for,
+    evaluation_stem,
+    meta_path,
+    run_dir_for,
+    write_json,
 )
 from aero_rlmpc.training import (
     CONTROLLER_HYBRID,
@@ -69,17 +84,8 @@ from aero_rlmpc.utils import ConfigError, config_hash, load_seed_splits
 
 STAGE_TRAIN = "train"
 STAGE_EVALUATE = "evaluate"
-STAGES = (STAGE_TRAIN, STAGE_EVALUATE, "all")
-RUNS_DIR = "runs"
-EVALUATION_DIR = "evaluation"
-CONFIGS_DIR = "configs"
-EXPERIMENT_MANIFEST = "experiment_manifest.json"
-EVALUATION_META_SUFFIX = ".meta.json"
-JOB_COMPLETED = "completed"
-JOB_SKIPPED = "skipped"
-JOB_FAILED = "failed"
-JOB_MISSING = "missing_run"
-RUN_NAME = re.compile(r"(ppo|hybrid)_seed(\d+)")
+STAGE_ANALYZE = "analyze"
+STAGES = (STAGE_TRAIN, STAGE_EVALUATE, STAGE_ANALYZE, "all")
 _SECONDS_PER_HOUR = 3600.0
 
 
@@ -157,30 +163,11 @@ class JobOutcome:
 class RunReport:
     stages: tuple[str, ...]
     outcomes: tuple[JobOutcome, ...]
+    summaries: Mapping[str, Path] = dataclasses.field(default_factory=dict)
 
     @property
     def failed(self) -> tuple[JobOutcome, ...]:
         return tuple(item for item in self.outcomes if item.status in (JOB_FAILED, JOB_MISSING))
-
-
-def run_dir_for(root: Path, condition: str, controller: str, seed: int) -> Path:
-    return root / RUNS_DIR / condition / f"{controller}_seed{seed}"
-
-
-def evaluation_dir_for(root: Path, condition: str) -> Path:
-    return root / EVALUATION_DIR / condition
-
-
-def evaluation_stem(controller: str, training_seed: int | None) -> str:
-    return controller if training_seed is None else f"{controller}_seed{training_seed}"
-
-
-def episodes_path(output_dir: Path, controller: str, training_seed: int | None, split: str) -> Path:
-    return output_dir / f"{evaluation_stem(controller, training_seed)}_{split}.csv"
-
-
-def meta_path(csv_path: Path) -> Path:
-    return csv_path.with_suffix(EVALUATION_META_SUFFIX)
 
 
 def _completed(run_dir: Path) -> bool:
@@ -403,20 +390,6 @@ def materialize(plan: Plan) -> None:
         controller_dir, env_dir = _directories(plan.root, plan.config_dir, condition)
         overlay_config_dir(plan.config_dir, controller_dir, condition.train)
         overlay_config_dir(controller_dir, env_dir, condition.evaluation)
-
-
-def write_json(path: Path, document: Mapping[str, Any]) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
-    try:
-        with open(handle, "w", encoding="utf-8", newline="") as stream:
-            json.dump(document, stream, indent=2, allow_nan=False)
-            stream.write("\n")
-        os.replace(name, path)
-    except BaseException:
-        Path(name).unlink(missing_ok=True)
-        raise
-    return path
 
 
 def _discard_run(run_dir: Path) -> None:
@@ -736,21 +709,30 @@ def run_experiment(
     seeds: Sequence[int] | None = None,
     pool_factory: PoolFactory = spawn_pool,
     on_done: Callable[[JobOutcome], None] | None = None,
+    summary_dir: str | os.PathLike[str] | None = None,
+    settings: AnalysisSettings | None = None,
 ) -> RunReport:
     if stage not in STAGES:
         raise ValueError(f"stage must be one of {list(STAGES)}, got {stage!r}")
+    if stage in (STAGE_ANALYZE, "all") and summary_dir is None:
+        raise ValueError("summary_dir is required for the analyze stage")
     validate_selection(plan, controllers, seeds)
     materialize(plan)
-    stages = (STAGE_TRAIN, STAGE_EVALUATE) if stage == "all" else (stage,)
+    stages = (STAGE_TRAIN, STAGE_EVALUATE, STAGE_ANALYZE) if stage == "all" else (stage,)
     outcomes: list[JobOutcome] = []
+    summaries: dict[str, Path] = {}
     try:
         for name in stages:
             began_utc, _ = timestamps()
-            jobs: Sequence[TrainJob | EvalJob] = select_jobs(
-                plan.train_jobs if name == STAGE_TRAIN else plan.eval_jobs, controllers, seeds
-            )
-            function = run_train_job if name == STAGE_TRAIN else run_eval_job
-            done = execute(jobs, function, workers, pool_factory, on_done)
+            if name == STAGE_ANALYZE:
+                summaries = analyze_experiment(plan, summary_dir, settings)  # type: ignore[arg-type]
+                done: list[JobOutcome] = []
+            else:
+                jobs: Sequence[TrainJob | EvalJob] = select_jobs(
+                    plan.train_jobs if name == STAGE_TRAIN else plan.eval_jobs, controllers, seeds
+                )
+                function = run_train_job if name == STAGE_TRAIN else run_eval_job
+                done = execute(jobs, function, workers, pool_factory, on_done)
             outcomes.extend(done)
             counts = {status: sum(item.status == status for item in done) for status in _STATUSES}
             ended_utc, _ = timestamps()
@@ -764,12 +746,13 @@ def run_experiment(
                     "controllers": None if controllers is None else list(controllers),
                     "seeds": None if seeds is None else list(seeds),
                     "outcomes": counts,
+                    "summaries": sorted(str(path) for path in summaries.values()),
                 },
             )
     except BaseException:
         write_experiment_manifest(plan)
         raise
-    return RunReport(stages, tuple(outcomes))
+    return RunReport(stages, tuple(outcomes), summaries)
 
 
 _STATUSES = (JOB_COMPLETED, JOB_SKIPPED, JOB_FAILED, JOB_MISSING)

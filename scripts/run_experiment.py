@@ -23,6 +23,7 @@ from aero_rlmpc.utils import ConfigError
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_THROUGHPUT = REPO_ROOT / "results" / "benchmarks" / "throughput.json"
 RAW_ROOT = REPO_ROOT / "results" / "raw"
+SUMMARY_ROOT = REPO_ROOT / "results" / "summaries"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,6 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--output-root", type=Path, help="default: results/raw/<experiment name>")
     parser.add_argument("--config-dir", type=Path, default=REPO_ROOT / "configs")
+    parser.add_argument(
+        "--summary-dir",
+        type=Path,
+        help="analyze stage output (default: results/summaries/<experiment name>)",
+    )
     parser.add_argument(
         "--source-root",
         type=Path,
@@ -86,6 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             controllers=args.controllers,
             seeds=args.seeds,
             on_done=_announce,
+            summary_dir=args.summary_dir or SUMMARY_ROOT / config.name,
         )
     except (ConfigError, ValueError, FileNotFoundError) as exc:
         parser.error(str(exc))
@@ -96,6 +103,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"FAILED {item.kind} {item.name}: {item.detail}", file=sys.stderr)
     jobs, failed = len(report.outcomes), len(report.failed)
     print(f"stages {', '.join(report.stages)}: {jobs} job(s), {failed} failed")
+    for name, path in report.summaries.items():
+        print(f"summary {name}: {path}")
     print(f"manifest {plan.root / 'experiment_manifest.json'}")
     return 1 if report.failed else 0
 

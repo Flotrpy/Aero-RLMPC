@@ -44,8 +44,9 @@ def finished(
     plan = tiny_plan(
         tiny_experiment_configs, root, experiment_mapping, evaluation__splits={"calm_nominal": 2}
     )
-    report = run_experiment(plan, "all")
+    report = run_experiment(plan, "all", summary_dir=root.parent / "summary")
     assert not report.failed
+    assert (root.parent / "summary" / "report.md").is_file()
     return plan, root
 
 
@@ -74,7 +75,8 @@ def test_all_stages_train_evaluate_and_record_the_manifest(finished: tuple[Plan,
         assert run["device"] == "cpu"
     assert manifest["evaluation"]["missing"] == []
     assert len(manifest["evaluation"]["completed"]) == 4
-    assert [item["stage"] for item in manifest["stages"]] == ["train", "evaluate"]
+    assert [item["stage"] for item in manifest["stages"]] == ["train", "evaluate", "analyze"]
+    assert manifest["stages"][2]["summaries"]
     assert manifest["stages"][0]["outcomes"] == {
         "completed": 2,
         "skipped": 0,
@@ -98,14 +100,17 @@ def test_rerunning_skips_completed_work_and_keeps_the_creation_time(
     created = load(root / EXPERIMENT_MANIFEST)["timestamps"]["created_utc"]
     before = {job.run_dir: read_manifest(job.run_dir) for job in plan.train_jobs}
     seen: list[Any] = []
-    report = run_experiment(plan, "all", on_done=seen.append)
+    summary = root.parent / "summary_again"
+    report = run_experiment(plan, "all", on_done=seen.append, summary_dir=summary)
     assert {item.status for item in report.outcomes} == {JOB_SKIPPED}
     assert len(seen) == len(report.outcomes) == 6
-    assert report.stages == ("train", "evaluate")
+    assert report.stages == ("train", "evaluate", "analyze")
+    assert (summary / "report.md").is_file()
+    assert "report" in report.summaries
     manifest = load(root / EXPERIMENT_MANIFEST)
     assert manifest["timestamps"]["created_utc"] == created
-    assert [item["stage"] for item in manifest["stages"]][-2:] == ["train", "evaluate"]
-    assert manifest["stages"][-1]["outcomes"]["skipped"] == 4
+    assert [item["stage"] for item in manifest["stages"]][-3:] == ["train", "evaluate", "analyze"]
+    assert manifest["stages"][-2]["outcomes"]["skipped"] == 4
     for job in plan.train_jobs:
         assert read_manifest(job.run_dir) == before[job.run_dir]
 
@@ -171,7 +176,7 @@ def test_interruption_still_writes_the_manifest(
 
     monkeypatch.setattr("aero_rlmpc.experiments.runner.execute", stop)
     with pytest.raises(KeyboardInterrupt):
-        run_experiment(plan, "all")
+        run_experiment(plan, "all", summary_dir=tmp_path / "summary")
     manifest = load(tmp_path / EXPERIMENT_MANIFEST)
     assert manifest["stages"] == []
     assert len(manifest["training"]["incomplete_runs"]) == 2
@@ -181,7 +186,9 @@ def test_run_experiment_validates_its_arguments(
     tiny_experiment_configs: Path, tmp_path: Path, experiment_mapping: Mapper
 ) -> None:
     plan = tiny_plan(tiny_experiment_configs, tmp_path, experiment_mapping)
-    with pytest.raises(ValueError, match="stage"):
+    with pytest.raises(ValueError, match="stage must be"):
+        run_experiment(plan, "report")
+    with pytest.raises(ValueError, match="summary_dir is required"):
         run_experiment(plan, "analyze")
     with pytest.raises(ConfigError, match="not part of"):
         run_experiment(plan, "train", controllers=["lqr"])  # type: ignore[list-item]
