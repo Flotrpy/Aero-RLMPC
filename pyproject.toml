@@ -63,6 +63,7 @@ markers = ["slow: long-running tests excluded from default CI runs"]
 filterwarnings = [
     "error",
     "ignore:'encoding' argument not specified:EncodingWarning:stable_baselines3",
+    "ignore:UTF-8 Mode affects locale.getpreferredencoding:EncodingWarning:torch._inductor.cpp_builder",
 ]
 
 [tool.coverage.run]
