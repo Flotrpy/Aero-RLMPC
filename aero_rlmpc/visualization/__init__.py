@@ -13,7 +13,7 @@ from aero_rlmpc.visualization.dashboard_data import (
     trajectory_index,
     trajectory_stem,
 )
-from aero_rlmpc.visualization.figure_set import FIGURES, FigureSpec, build_figures
+from aero_rlmpc.visualization.figure_set import FIGURE_SPECS, FIGURES, FigureSpec, build_figures
 from aero_rlmpc.visualization.plots import (
     HELD_OUT_SPLITS,
     ID_SPLIT,
@@ -52,6 +52,7 @@ from aero_rlmpc.visualization.trajectories import (
 __all__ = [
     "CONTROLLER_STYLES",
     "FIGURES",
+    "FIGURE_SPECS",
     "FORMATS",
     "HELD_OUT_SPLITS",
     "ID_SPLIT",
