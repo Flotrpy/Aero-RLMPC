@@ -130,3 +130,413 @@ def wilson_interval(successes: int, n: int, confidence: float = CONFIDENCE) -> P
         high=1.0 if count == trials else min(1.0, center + half),
         confidence=level,
     )
+
+
+def _generator(rng: Seed) -> np.random.Generator:
+    if isinstance(rng, np.random.Generator):
+        return rng
+    if isinstance(rng, bool) or not isinstance(rng, int | np.integer):
+        raise TypeError(f"rng must be a Generator or an integer seed, got {type(rng).__name__}")
+    return np.random.default_rng(int(rng))
+
+
+def _flags(name: str, values: ArrayLike) -> NDArray[np.bool_]:
+    array = np.asarray(values)
+    if array.ndim != 1 or array.size == 0:
+        raise ValueError(f"{name} must be a non-empty one-dimensional array")
+    if array.dtype != np.bool_:
+        if not np.issubdtype(array.dtype, np.number) or not np.all(np.isin(array, (0, 1))):
+            raise ValueError(f"{name} must hold booleans or 0/1 values")
+        array = array.astype(np.bool_)
+    return array
+
+
+def _paired_flags(
+    first: ArrayLike, second: ArrayLike
+) -> tuple[NDArray[np.bool_], NDArray[np.bool_]]:
+    left, right = _flags("first", first), _flags("second", second)
+    if left.shape != right.shape:
+        raise ValueError(f"paired samples differ in length: {left.size} != {right.size}")
+    return left, right
+
+
+def _pair(first: ArrayLike, second: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    left, right = _values("first", first), _values("second", second)
+    if left.shape != right.shape:
+        raise ValueError(f"paired samples differ in length: {left.size} != {right.size}")
+    return left, right
+
+
+def _differences(first: ArrayLike, second: ArrayLike) -> NDArray[np.float64]:
+    left, right = _pair(first, second)
+    return left - right
+
+
+@dataclass(frozen=True)
+class McNemarResult(_Result):
+    n: int
+    both: int
+    first_only: int
+    second_only: int
+    neither: int
+    discordant: int
+    p_value: float
+
+
+def mcnemar_exact(first: ArrayLike, second: ArrayLike) -> McNemarResult:
+    """Exact McNemar test: two-sided binomial test of the discordant pairs at p = 1/2.
+
+    ``first_only`` (b) counts pairs true only for the first sample and ``second_only`` (c)
+    pairs true only for the second. With no discordant pairs the p-value is 1.
+    """
+    left, right = _paired_flags(first, second)
+    b = int(np.sum(left & ~right))
+    c = int(np.sum(~left & right))
+    discordant = b + c
+    p_value = 1.0 if discordant == 0 else float(stats.binomtest(min(b, c), discordant).pvalue)
+    return McNemarResult(
+        n=int(left.size),
+        both=int(np.sum(left & right)),
+        first_only=b,
+        second_only=c,
+        neither=int(np.sum(~left & ~right)),
+        discordant=discordant,
+        p_value=p_value,
+    )
+
+
+@dataclass(frozen=True)
+class DifferenceProfile(_Result):
+    n: int
+    n_zero: int
+    zero_fraction: float
+    n_tied_abs: int
+    skewness: float
+    excess_kurtosis: float
+
+
+def difference_profile(differences: ArrayLike) -> DifferenceProfile:
+    """Zeros, tied absolute differences and shape of the paired differences (spec 9.2.5).
+
+    ``n_tied_abs`` counts nonzero differences sharing their absolute value with another one.
+    Skewness is the moment coefficient g1 and ``excess_kurtosis`` is g2 = m4 / m2^2 - 3; both
+    are NaN for fewer than three values or when all differences are equal.
+    """
+    d = _values("differences", differences)
+    nonzero = np.abs(d[d != 0.0])
+    _, multiplicity = np.unique(nonzero, return_counts=True)
+    zeros = int(d.size - nonzero.size)
+    centered = d - np.mean(d)
+    m2 = float(np.mean(centered**2))
+    shaped = d.size >= 3 and m2 > 0.0
+    return DifferenceProfile(
+        n=int(d.size),
+        n_zero=zeros,
+        zero_fraction=zeros / d.size,
+        n_tied_abs=int(np.sum(multiplicity[multiplicity > 1])),
+        skewness=float(np.mean(centered**3) / m2**1.5) if shaped else math.nan,
+        excess_kurtosis=float(np.mean(centered**4) / m2**2 - 3.0) if shaped else math.nan,
+    )
+
+
+@dataclass(frozen=True)
+class TouchdownPairing(_Result):
+    n_pairs: int
+    n_both: int
+    n_excluded: int
+    excluded_fraction: float
+    first_missing_only: int
+    second_missing_only: int
+    neither: int
+
+
+def pair_touchdown_conditional(
+    first: ArrayLike, second: ArrayLike
+) -> tuple[NDArray[np.float64], NDArray[np.float64], TouchdownPairing]:
+    """Keep the pairs where both controllers touched down (NaN marks no touchdown).
+
+    Returns the retained values of both controllers and the exclusion counts, split by which
+    controller failed to touch down (spec 9.2.5). Conditioning on touchdown can introduce
+    selection bias, so results based on these pairs are secondary.
+    """
+    left = np.asarray(first, dtype=np.float64)
+    right = np.asarray(second, dtype=np.float64)
+    if left.ndim != 1 or left.size == 0:
+        raise ValueError("first must be a non-empty one-dimensional array")
+    if left.shape != right.shape:
+        raise ValueError(f"paired samples differ in length: {left.size} != {right.size}")
+    if np.any(np.isinf(left)) or np.any(np.isinf(right)):
+        raise ValueError("samples must not contain infinities")
+    missing_left, missing_right = np.isnan(left), np.isnan(right)
+    keep = ~missing_left & ~missing_right
+    excluded = int(left.size - np.sum(keep))
+    return (
+        left[keep],
+        right[keep],
+        TouchdownPairing(
+            n_pairs=int(left.size),
+            n_both=int(np.sum(keep)),
+            n_excluded=excluded,
+            excluded_fraction=excluded / left.size,
+            first_missing_only=int(np.sum(missing_left & ~missing_right)),
+            second_missing_only=int(np.sum(~missing_left & missing_right)),
+            neither=int(np.sum(missing_left & missing_right)),
+        ),
+    )
+
+
+def _percentile_ci(samples: NDArray[np.float64], confidence: float) -> tuple[float, float]:
+    tail = 100.0 * (1.0 - confidence) / 2.0
+    low, high = np.percentile(samples, [tail, 100.0 - tail])
+    return float(low), float(high)
+
+
+def _chunks(total: int, per_replicate: int) -> list[int]:
+    size = max(1, _CHUNK_ELEMENTS // max(per_replicate, 1))
+    full, rest = divmod(total, size)
+    return [size] * full + ([rest] if rest else [])
+
+
+def _bootstrap_means(
+    values: NDArray[np.float64], rng: np.random.Generator, n_bootstrap: int
+) -> NDArray[np.float64]:
+    means = []
+    for size in _chunks(n_bootstrap, values.size):
+        indices = rng.integers(0, values.size, size=(size, values.size))
+        means.append(np.mean(values[indices], axis=1))
+    return np.concatenate(means)
+
+
+def _sign_flip_p_value(
+    d: NDArray[np.float64], rng: np.random.Generator, exact_max_n: int, n_permutations: int
+) -> tuple[float, str, int]:
+    n = d.size
+    observed = abs(float(np.sum(d))) - _TOLERANCE * max(1.0, float(np.sum(np.abs(d))))
+    if n <= exact_max_n:
+        bits = np.arange(n)
+        extreme = 0
+        block = max(1, _CHUNK_ELEMENTS // n)
+        for start in range(0, 2**n, block):
+            patterns = (np.arange(start, min(start + block, 2**n))[:, None] >> bits) & 1
+            extreme += int(np.sum(np.abs((2.0 * patterns - 1.0) @ d) >= observed))
+        return extreme / 2**n, "exact", 2**n
+    extreme = 0
+    for size in _chunks(n_permutations, n):
+        flips = 2.0 * rng.integers(0, 2, size=(size, n)) - 1.0
+        extreme += int(np.sum(np.abs(flips @ d) >= observed))
+    return (1 + extreme) / (1 + n_permutations), "monte_carlo", n_permutations
+
+
+@dataclass(frozen=True)
+class MeanDifferenceResult(_Result):
+    profile: DifferenceProfile
+    mean_difference: float
+    ci_low: float
+    ci_high: float
+    confidence: float
+    n_bootstrap: int
+    p_value: float
+    permutation_method: str
+    n_permutations: int
+
+
+def mean_difference_test(
+    first: ArrayLike,
+    second: ArrayLike,
+    rng: Seed,
+    *,
+    n_bootstrap: int = N_BOOTSTRAP,
+    n_permutations: int = N_PERMUTATIONS,
+    exact_max_n: int = EXACT_PERMUTATION_MAX_N,
+    confidence: float = CONFIDENCE,
+) -> MeanDifferenceResult:
+    """Mean estimand: paired mean difference (first - second).
+
+    The interval is the percentile bootstrap of the mean of the paired differences. The test
+    is the paired sign-flip permutation test of the mean: exact enumeration of all 2^n sign
+    patterns when n <= ``exact_max_n``, otherwise ``n_permutations`` random sign patterns with
+    the +1 corrected p-value (1 + extreme) / (1 + n_permutations). Two-sided; the procedure
+    never switches with the data.
+    """
+    generator = _generator(rng)
+    d = _differences(first, second)
+    level = _confidence(confidence)
+    resamples = _integer("n_bootstrap", n_bootstrap, 1)
+    permutations = _integer("n_permutations", n_permutations, 1)
+    threshold = _integer("exact_max_n", exact_max_n, 0)
+    if threshold > EXACT_PERMUTATION_LIMIT:
+        raise ValueError(f"exact_max_n must not exceed {EXACT_PERMUTATION_LIMIT}, got {threshold}")
+    low, high = _percentile_ci(_bootstrap_means(d, generator, resamples), level)
+    p_value, method, used = _sign_flip_p_value(d, generator, threshold, permutations)
+    return MeanDifferenceResult(
+        profile=difference_profile(d),
+        mean_difference=float(np.mean(d)),
+        ci_low=low,
+        ci_high=high,
+        confidence=level,
+        n_bootstrap=resamples,
+        p_value=p_value,
+        permutation_method=method,
+        n_permutations=used,
+    )
+
+
+@dataclass(frozen=True)
+class WilcoxonResult(_Result):
+    zero_method: str
+    statistic: float
+    p_value: float
+
+
+def wilcoxon_signed_rank(differences: ArrayLike, zero_method: str) -> WilcoxonResult:
+    """``scipy.stats.wilcoxon`` two-sided with the given zero method and ``method="auto"``.
+
+    When every difference is zero the statistic is NaN and the p-value 1.
+    """
+    d = _values("differences", differences)
+    if not np.any(d != 0.0):
+        return WilcoxonResult(zero_method, math.nan, 1.0)
+    result = stats.wilcoxon(d, zero_method=zero_method)
+    return WilcoxonResult(zero_method, float(result.statistic), float(result.pvalue))
+
+
+def _signed_rank_cdf(n: int) -> NDArray[np.float64]:
+    pmf = np.zeros(n * (n + 1) // 2 + 1)
+    pmf[0] = 1.0
+    for rank in range(1, n + 1):
+        shifted = np.zeros_like(pmf)
+        shifted[rank:] = pmf[:-rank]
+        pmf = 0.5 * (pmf + shifted)
+    return np.cumsum(pmf)
+
+
+def rank_biserial(differences: ArrayLike) -> float:
+    """Matched-pairs rank-biserial correlation (Kerby, 2014), zeros dropped; NaN if none remain."""
+    d = _values("differences", differences)
+    nonzero = d[d != 0.0]
+    if nonzero.size == 0:
+        return math.nan
+    ranks = stats.rankdata(np.abs(nonzero))
+    positive = float(np.sum(ranks[nonzero > 0.0]))
+    return (2.0 * positive - float(np.sum(ranks))) / float(np.sum(ranks))
+
+
+@dataclass(frozen=True)
+class HodgesLehmannResult(_Result):
+    estimate: float
+    ci_low: float
+    ci_high: float
+    ci_method: str
+    achieved_confidence: float
+    confidence: float
+
+
+def hodges_lehmann(differences: ArrayLike, confidence: float = CONFIDENCE) -> HodgesLehmannResult:
+    """Hodges-Lehmann pseudo-median with a distribution-free interval.
+
+    The estimate is the median of all n(n+1)/2 Walsh averages (zeros included). The interval
+    uses order statistics of the sorted Walsh averages, W(c+1) to W(M-c), where c comes from
+    the null distribution of the signed-rank statistic: exact for n <= 50, a normal
+    approximation above. The exact method is conservative and its achieved confidence can
+    fall below the request for very small n.
+    """
+    d = _values("differences", differences)
+    level = _confidence(confidence)
+    n = d.size
+    first, second = np.triu_indices(n)
+    walsh = np.sort((d[first] + d[second]) / 2.0)
+    half = (1.0 - level) / 2.0
+    if n <= HODGES_LEHMANN_EXACT_MAX_N:
+        cdf = _signed_rank_cdf(n)
+        cut = max(int(np.sum(cdf <= half + _TOLERANCE)) - 1, 0)
+        achieved = 1.0 - 2.0 * float(cdf[cut])
+        method = "exact"
+    else:
+        mean = n * (n + 1) / 4.0
+        sd = math.sqrt(n * (n + 1) * (2 * n + 1) / 24.0)
+        cut = max(math.floor(mean - float(stats.norm.ppf(1.0 - half)) * sd), 0)
+        achieved = 1.0 - 2.0 * float(stats.norm.cdf((cut + 0.5 - mean) / sd))
+        method = "normal_approximation"
+    return HodgesLehmannResult(
+        estimate=float(np.median(walsh)),
+        ci_low=float(walsh[cut]),
+        ci_high=float(walsh[walsh.size - 1 - cut]),
+        ci_method=method,
+        achieved_confidence=achieved,
+        confidence=level,
+    )
+
+
+@dataclass(frozen=True)
+class LocationShiftResult(_Result):
+    profile: DifferenceProfile
+    wilcoxon_pratt: WilcoxonResult
+    wilcoxon_wilcox: WilcoxonResult
+    wilcoxon_zsplit: WilcoxonResult
+    hodges_lehmann: HodgesLehmannResult
+    rank_biserial: float
+
+
+def location_shift_test(
+    first: ArrayLike, second: ArrayLike, confidence: float = CONFIDENCE
+) -> LocationShiftResult:
+    """Location-shift estimand: Wilcoxon signed-rank (Pratt primary), HL estimate, effect size.
+
+    ``wilcoxon_wilcox`` and ``wilcoxon_zsplit`` are zero-handling sensitivity analyses.
+    """
+    d = _differences(first, second)
+    return LocationShiftResult(
+        profile=difference_profile(d),
+        wilcoxon_pratt=wilcoxon_signed_rank(d, "pratt"),
+        wilcoxon_wilcox=wilcoxon_signed_rank(d, "wilcox"),
+        wilcoxon_zsplit=wilcoxon_signed_rank(d, "zsplit"),
+        hodges_lehmann=hodges_lehmann(d, confidence),
+        rank_biserial=rank_biserial(d),
+    )
+
+
+@dataclass(frozen=True)
+class SignTestResult(_Result):
+    profile: DifferenceProfile
+    n_positive: int
+    n_negative: int
+    n_zero_dropped: int
+    p_value: float
+    median_difference: float
+    ci_low: float
+    ci_high: float
+    confidence: float
+    achieved_confidence: float
+
+
+def median_difference_test(
+    first: ArrayLike, second: ArrayLike, confidence: float = CONFIDENCE
+) -> SignTestResult:
+    """Median estimand: exact two-sided sign test (zeros dropped) and an order-statistic CI.
+
+    The interval is [d(k), d(n+1-k)] over all n sorted differences with the largest k whose
+    binomial tail P(B <= k-1) is at most (1 - confidence) / 2, B ~ Binomial(n, 1/2); its
+    coverage is 1 - 2 P(B <= k-1), reported as ``achieved_confidence``.
+    """
+    d = _differences(first, second)
+    level = _confidence(confidence)
+    positive = int(np.sum(d > 0.0))
+    negative = int(np.sum(d < 0.0))
+    informative = positive + negative
+    p_value = 1.0 if informative == 0 else float(stats.binomtest(positive, informative).pvalue)
+    n = d.size
+    cdf = stats.binom.cdf(np.arange(n), n, 0.5)
+    k = max(int(np.sum(cdf <= (1.0 - level) / 2.0 + _TOLERANCE)), 1)
+    ordered = np.sort(d)
+    return SignTestResult(
+        profile=difference_profile(d),
+        n_positive=positive,
+        n_negative=negative,
+        n_zero_dropped=n - informative,
+        p_value=p_value,
+        median_difference=float(np.median(d)),
+        ci_low=float(ordered[k - 1]),
+        ci_high=float(ordered[n - k]),
+        confidence=level,
+        achieved_confidence=1.0 - 2.0 * float(cdf[k - 1]),
+    )
