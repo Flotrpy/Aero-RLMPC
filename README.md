@@ -23,6 +23,10 @@ Completed: **M0, repository foundation** (packaging, configuration and seeding u
 
 Planned milestones: atmosphere (M1), dynamics (M2), Gymnasium environment (M3), disturbances and uncertainty (M4), baseline controller (M5), MPC-inspired controller (M6), standalone PPO (M7), hybrid controller (M8), evaluation and statistics (M9), experiments (M10), visualization and dashboard (M11), documentation and paper (M12), hardening and release (M13). Details are in [docs/SPECIFICATION.md](docs/SPECIFICATION.md).
 
+## Running experiments
+
+Experiment configurations are in `configs/experiments/`. `python scripts/run_experiment.py --config configs/experiments/main.yaml --dry-run` prints the plan and estimated hours; see [docs/RUNNING_EXPERIMENTS.md](docs/RUNNING_EXPERIMENTS.md) for the Windows PowerShell walkthrough, [docs/COMPUTE_BUDGET.md](docs/COMPUTE_BUDGET.md), [docs/FROZEN_CONFIG.md](docs/FROZEN_CONFIG.md) and [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
 ## Requirements
 
 - Python 3.11 or 3.12
@@ -111,17 +115,19 @@ Aero-RLMPC/
 ├── aero_rlmpc/
 │   ├── __init__.py
 │   ├── controllers/      base.py · baseline.py · tuning.py · mpc.py · mpc_config.py · mpc_problem.py · mpc_tuning.py · mpc_benchmark.py · ppo.py · residual.py · hybrid.py
-│   ├── evaluation/       rollout.py · manifest.py · metrics.py · runner.py · statistics.py · sensitivity.py
+│   ├── evaluation/       rollout.py · manifest.py · metrics.py · runner.py · statistics.py · sensitivity.py · learning.py
+│   ├── experiments/      config.py · layout.py · runner.py · analysis.py · report.py
 │   ├── training/         config.py · envs.py · callbacks.py · checkpoints.py · train.py · throughput.py · hybrid_config.py
 │   ├── atmosphere/       density.py · sampling.py · wind.py · turbulence.py · gusts.py · wind_model.py · wind_sampling.py
 │   ├── dynamics/         params.py · model.py · integrators.py · linearize.py · randomization.py
 │   ├── envs/             config.py · sensors.py · scenarios.py · descent_env.py · wrappers.py
 │   └── utils/            config.py · seeding.py · splits.py · _validation.py
 ├── configs/controllers/  baseline.yaml · mpc.yaml · ppo.yaml · hybrid.yaml
+├── configs/experiments/  pilot.yaml · main.yaml · ablations.yaml · sensitivity.yaml
 ├── configs/env/          atmosphere.yaml · default.yaml · splits.yaml · vehicle.yaml · vehicle_randomization.yaml · wind.yaml
 ├── results/              summaries/ (baseline_tuning.csv · mpc_tuning.csv) · benchmarks/ (mpc_timing.json · throughput.json)
-├── scripts/              tune_baseline.py · tune_mpc.py · benchmark_mpc.py · train.py · benchmark_throughput.py · evaluate.py
-├── docs/                 SPECIFICATION.md · COMMIT_PROGRESS.md
+├── scripts/              tune_baseline.py · tune_mpc.py · benchmark_mpc.py · train.py · benchmark_throughput.py · evaluate.py · run_experiment.py · analyze_experiment.py
+├── docs/                 SPECIFICATION.md · COMMIT_PROGRESS.md · COMPUTE_BUDGET.md · FROZEN_CONFIG.md · METHODOLOGY.md · RUNNING_EXPERIMENTS.md
 ├── tests/                conftest.py · unit/ · integration/
 ├── LICENSE
 ├── README.md
@@ -134,6 +140,10 @@ Aero-RLMPC/
 
 - [Technical specification](docs/SPECIFICATION.md)
 - [Commit progress](docs/COMMIT_PROGRESS.md)
+- [Methodology](docs/METHODOLOGY.md)
+- [Compute budget](docs/COMPUTE_BUDGET.md)
+- [Frozen configuration](docs/FROZEN_CONFIG.md)
+- [Running experiments](docs/RUNNING_EXPERIMENTS.md)
 
 ## License
 
