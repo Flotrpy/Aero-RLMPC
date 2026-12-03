@@ -49,6 +49,7 @@ from aero_rlmpc.training.envs import (
     make_validation_vec_env,
     validation_seeds,
 )
+from aero_rlmpc.training.hybrid_config import HybridTrainingConfig
 from aero_rlmpc.utils import ConfigError, config_hash, load_seed_splits, load_yaml, validate_seed
 from aero_rlmpc.utils.seeding import seed_everything
 
@@ -112,6 +113,18 @@ def build_model(config: PPOTrainingConfig, env: VecEnv, training_seed: int) -> P
         device=config.device,
         verbose=0,
     )
+
+
+def zero_residual_head(model: PPO) -> None:
+    with torch.no_grad():
+        model.policy.action_net.weight.zero_()
+        model.policy.action_net.bias.zero_()
+
+
+def build_hybrid_model(config: HybridTrainingConfig, env: VecEnv, training_seed: int) -> PPO:
+    model = build_model(config.ppo, env, training_seed)
+    zero_residual_head(model)
+    return model
 
 
 def _seed_split_details(config_dir: str | os.PathLike[str] | None) -> dict[str, list[int]]:

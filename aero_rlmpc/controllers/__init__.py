@@ -24,6 +24,8 @@ from aero_rlmpc.controllers.residual import (
     RESIDUAL_OBSERVATION_DIM,
     ResidualConfig,
     combine,
+    residual_config_from_config,
+    residual_config_to_mapping,
     residual_observation,
 )
 
@@ -50,6 +52,8 @@ __all__ = [
     "load_mpc_controller",
     "mpc_config_from_config",
     "mpc_config_to_mapping",
+    "residual_config_from_config",
+    "residual_config_to_mapping",
     "residual_observation",
     "terminal_cost",
 ]

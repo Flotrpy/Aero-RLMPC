@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,6 +11,7 @@ from numpy.typing import ArrayLike, NDArray
 from aero_rlmpc.atmosphere.density import require_finite
 from aero_rlmpc.controllers.base import OBSERVATION_DIM, as_observation
 from aero_rlmpc.dynamics import ACTION_DIM, STATE_DIM, clip_action
+from aero_rlmpc.utils._validation import as_mapping, as_number, check_keys, validated
 
 RESIDUAL_ACTION_DIM = ACTION_DIM
 RESIDUAL_OBSERVATION_DIM = OBSERVATION_DIM + ACTION_DIM + STATE_DIM + 1
@@ -40,6 +42,24 @@ class ResidualConfig:
     @property
     def log_sigma0(self) -> float:
         return math.log(self.sigma0)
+
+
+def residual_config_from_config(
+    mapping: Mapping[str, Any], name: str = "residual"
+) -> ResidualConfig:
+    def build() -> ResidualConfig:
+        section = as_mapping(mapping, "residual")
+        check_keys(section, "residual", ("rho_beta", "sigma0"))
+        return ResidualConfig(
+            rho_beta=as_number(section["rho_beta"], "residual.rho_beta"),
+            sigma0=as_number(section["sigma0"], "residual.sigma0"),
+        )
+
+    return validated(name, build)
+
+
+def residual_config_to_mapping(config: ResidualConfig) -> dict[str, float]:
+    return {"rho_beta": config.rho_beta, "sigma0": config.sigma0}
 
 
 def _vector(name: str, value: ArrayLike, size: int) -> NDArray[np.float64]:

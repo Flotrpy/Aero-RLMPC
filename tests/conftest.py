@@ -6,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from aero_rlmpc.controllers.residual import ResidualConfig
 from aero_rlmpc.training.config import PPOTrainingConfig
+from aero_rlmpc.training.hybrid_config import HybridTrainingConfig
 
 
 @pytest.fixture(scope="session")
@@ -39,3 +41,8 @@ def tiny_config() -> PPOTrainingConfig:
         train_split="calm_nominal",
         validation_split="calm_nominal",
     )
+
+
+@pytest.fixture
+def tiny_hybrid_config(tiny_config: PPOTrainingConfig) -> HybridTrainingConfig:
+    return HybridTrainingConfig(tiny_config, ResidualConfig())

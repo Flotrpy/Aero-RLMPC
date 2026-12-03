@@ -44,6 +44,12 @@ from aero_rlmpc.training.envs import (
     make_validation_vec_env,
     validation_seeds,
 )
+from aero_rlmpc.training.hybrid_config import (
+    HybridTrainingConfig,
+    hybrid_config_from_config,
+    hybrid_config_to_mapping,
+    load_hybrid_config,
+)
 from aero_rlmpc.training.throughput import (
     FALLBACK_SEEDS,
     FALLBACK_STEPS,
@@ -62,11 +68,13 @@ from aero_rlmpc.training.train import (
     ACTIVATION_FUNCTIONS,
     CONTROLLER_PPO,
     TrainingResult,
+    build_hybrid_model,
     build_model,
     load_run_config,
     policy_kwargs,
     resolved_config,
     train_ppo,
+    zero_residual_head,
 )
 
 __all__ = [
@@ -93,6 +101,7 @@ __all__ = [
     "VEC_ENVS",
     "Checkpoint",
     "EpisodeSeedWrapper",
+    "HybridTrainingConfig",
     "PPOTrainingConfig",
     "RunCheckpointCallback",
     "TrainingEnvFactory",
@@ -101,14 +110,18 @@ __all__ = [
     "ValidationCallback",
     "ValidationEnvFactory",
     "ValidationMetrics",
+    "build_hybrid_model",
     "build_model",
     "capture_rng_state",
     "checkpoint_name",
     "estimate_hours",
     "evaluate_on_validation",
+    "hybrid_config_from_config",
+    "hybrid_config_to_mapping",
     "latest_checkpoint",
     "list_checkpoints",
     "load_checkpoint_state",
+    "load_hybrid_config",
     "load_ppo_config",
     "load_run_config",
     "make_training_vec_env",
@@ -128,4 +141,5 @@ __all__ = [
     "train_ppo",
     "validation_seeds",
     "write_throughput",
+    "zero_residual_head",
 ]
