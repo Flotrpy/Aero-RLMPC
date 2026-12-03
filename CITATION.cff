@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "Aero-RLMPC"
+abstract: "An educational, non-operational, normalized 2D descent-control simulation that compares a cascaded PD/PID baseline, an MPC-inspired controller, a standalone PPO policy and a hybrid MPC plus residual PPO controller on matched seeded test conditions. Not flight-control guidance."
+type: software
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/Flotrpy/Aero-RLMPC"
+authors:
+  - family-names: Shaik
+    given-names: Affan
+keywords:
+  - model predictive control
+  - reinforcement learning
+  - residual policy learning
+  - simulation
+  - education
