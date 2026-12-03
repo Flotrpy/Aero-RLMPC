@@ -34,6 +34,7 @@ from aero_rlmpc.envs.wrappers import (
     ACTION_BOX_HIGH,
     ACTION_BOX_LOW,
     ActionRescaleWrapper,
+    ResidualActionWrapper,
     rescale_action,
 )
 
@@ -60,6 +61,7 @@ __all__ = [
     "LandingConfig",
     "LimitsConfig",
     "ReferenceProfile",
+    "ResidualActionWrapper",
     "RewardConfig",
     "Scenario",
     "SensorConfig",
