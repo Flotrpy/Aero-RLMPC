@@ -5,9 +5,9 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 93 |
-| Latest completed milestone | M9, Evaluation and statistics. M10 experiment tooling is complete; the experiment runs themselves are pending on the author's computer |
-| Date of latest recorded milestone (EST) | 2026-12-02 |
+| Total meaningful commits completed | 101 |
+| Latest completed milestone | M11, Visualization and dashboard. M10 experiment tooling is complete; the experiment runs themselves are pending on the author's computer |
+| Date of latest recorded milestone (EST) | 2026-12-03 |
 
 ## Commits per milestone
 
@@ -26,10 +26,10 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M8 | Hybrid (C4) | 24 | 8 |
 | M9 | Evaluation and statistics | 28 | 10 |
 | M10 | Experiments | 24 | 9 |
-| M11 | Visualization and dashboard | 24 | 0 |
+| M11 | Visualization and dashboard | 24 | 8 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **93** |
+| | **Total** | **300** | **101** |
 
 ## M0 commits
 
@@ -161,6 +161,17 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 8. `docs: add compute budget, frozen config, methodology and run guide`
 9. `docs: record M10 tooling progress in commit tracker`
 
+## M11 commits
+
+1. `feat: add summary-table figure functions`
+2. `feat: add trajectory plots and episode animation`
+3. `feat: add dashboard data layer and shared figure set`
+4. `feat: add figure generation script`
+5. `feat: add local Streamlit results dashboard`
+6. `feat: add static HTML report fallback`
+7. `docs: document dashboard and figure workflow`
+8. `docs: record M11 progress in commit tracker`
+
 ## CI status
 
 - M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
@@ -168,13 +179,15 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 - `cbb3ba6` (encoding fix), M5 (`048a05a`), M6 (`7db2d63`): passed on all four jobs.
 - M9 (`b51a612`): passed on all four jobs.
 - M7 (`ede0511`) and M8 (`71c57cf`): failed on the two Windows jobs. On Windows, PyTorch's `torch._inductor.cpp_builder` calls `locale.getpreferredencoding()` at import, which raises an EncodingWarning under `PYTHONWARNDEFAULTENCODING=1`. Fixed with a warning filter scoped to that module in `fix: ignore PyTorch inductor encoding warning on Windows`.
+- M10 tooling (`235a76c`): passed on all four jobs.
 - Later pushes are checked when GitHub reports their runs.
 
 ## Remaining work
 
 - M10 runs (author's computer, see `docs/RUNNING_EXPERIMENTS.md`): re-measure throughput, decide the budget, run the pilot on validation seeds, fill `docs/FROZEN_CONFIG.md`, then run the main experiment, ablations and sensitivity analysis, and commit only the summaries.
 - M10 pilot questions already recorded: C1 re-tuning with disturbances on, and PPO stability settings (validation seeds only).
-- Milestones M11 to M13 have not started.
+- M11 figures and the dashboard are generated from committed summaries once the experiment runs exist.
+- Milestones M12 and M13 have not started.
 
 ## Counting rules
 
