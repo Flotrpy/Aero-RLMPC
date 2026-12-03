@@ -5,8 +5,8 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 74 |
-| Latest completed milestone | M8, Hybrid C4 (local checks passed on Python 3.11, 3.12 and 3.13) |
+| Total meaningful commits completed | 84 |
+| Latest completed milestone | M9, Evaluation and statistics (local checks passed on Python 3.11, 3.12 and 3.13) |
 | Date of latest recorded milestone (EST) | 2026-12-02 |
 
 ## Commits per milestone
@@ -24,12 +24,12 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M6 | MPC-inspired (C2) | 32 | 8 |
 | M7 | Standalone PPO (C3) | 24 | 9 |
 | M8 | Hybrid (C4) | 24 | 8 |
-| M9 | Evaluation and statistics | 28 | 0 |
+| M9 | Evaluation and statistics | 28 | 10 |
 | M10 | Experiments | 24 | 0 |
 | M11 | Visualization and dashboard | 24 | 0 |
 | M12 | Documentation and paper | 20 | 0 |
 | M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **74** |
+| | **Total** | **300** | **84** |
 
 ## M0 commits
 
@@ -136,16 +136,31 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 7. `feat: add hybrid throughput benchmark`
 8. `docs: document hybrid milestone in README and tracker`
 
+## M9 commits
+
+1. `feat: add per-episode evaluation metrics`
+2. `feat: add paired evaluation runner with common random numbers`
+3. `feat: add descriptive statistics and Wilson intervals`
+4. `feat: add McNemar and estimand-driven paired tests`
+5. `feat: add hierarchy-aware bootstrap and seed-level comparisons`
+6. `feat: add non-inferiority test and Holm correction`
+7. `feat: add threshold sensitivity re-scoring`
+8. `feat: add evaluation CLI script`
+9. `fix: ignore PyTorch inductor encoding warning on Windows`
+10. `docs: document evaluation milestone in README and tracker`
+
 ## CI status
 
 - M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
 - M3 (`9b35ad4`): failed on the two Windows jobs. Two tests read YAML files with the platform default encoding (cp1252 on Windows) and misread the `§` character. Fixed in `fix: read and write test files with explicit UTF-8 encoding`, and CI now sets `PYTHONWARNDEFAULTENCODING=1` so any implicit encoding fails on every platform.
 - `cbb3ba6` (encoding fix), M5 (`048a05a`), M6 (`7db2d63`): passed on all four jobs.
+- M7 (`ede0511`) and M8 (`71c57cf`): failed on the two Windows jobs. On Windows, PyTorch's `torch._inductor.cpp_builder` calls `locale.getpreferredencoding()` at import, which raises an EncodingWarning under `PYTHONWARNDEFAULTENCODING=1`. Fixed with a warning filter scoped to that module in `fix: ignore PyTorch inductor encoding warning on Windows`.
 - Later pushes are checked when GitHub reports their runs.
 
 ## Remaining work
 
-- M9 (Evaluation and statistics) is next: paired evaluation runner with common random numbers, metrics, hierarchy-aware bootstrap, McNemar, estimand-driven paired tests and sensitivity re-scoring, with tests.
+- M10 (Experiments) is next: re-measured throughput and budget decision, pilot on validation seeds, frozen configuration, main runs, ablations and sensitivity analysis.
+- Before M10 analysis: add the remaining §9 pieces not yet built in M9 — paired t-test and trimmed-mean sensitivity analyses for the mean estimand, and training-efficiency metrics (steps to threshold, learning-curve AUC).
 - Compute budget: measured C4 training throughput is about 130 steps per second on one process (`results/benchmarks/throughput.json`), about 21 hours for 1M steps × 10 seeds on one core. Re-measure on the author's machine before the M10 budget decision.
 - M10 pilot: PPO with the default settings showed an unstable learning signal in a 150k-step calm check (validation success peaked at 0.9 and ended at 0.0). The pilot must decide, on validation seeds only, on learning-rate schedule, clip range and reward normalization before the main runs.
 - Compute budget: C2 runs at about 180 environment steps per second on one process (`results/benchmarks/mpc_timing.json`), which bounds C4 training throughput. The M7/M10 throughput benchmark decides the target-vs-fallback budget (spec §7).
