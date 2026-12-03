@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -1029,7 +1030,9 @@ def independent_seed_groups(
         differences.append(mean_left - mean_right)
     low, high = _percentile_ci(np.concatenate(differences), level)
     rank = stats.mannwhitneyu(left, right, alternative="two-sided")
-    welch = stats.ttest_ind(left, right, equal_var=False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        welch = stats.ttest_ind(left, right, equal_var=False)
     return IndependentSeedsResult(
         n_first=int(left.size),
         n_second=int(right.size),
