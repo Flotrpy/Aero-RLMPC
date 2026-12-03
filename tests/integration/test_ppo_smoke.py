@@ -79,8 +79,10 @@ def test_real_throughput_benchmark(tmp_path: Path) -> None:
     config = dataclasses.replace(
         smoke_config(), n_steps=32, batch_size=16, total_timesteps=64, eval_episodes=1
     )
-    result = run_throughput_benchmark(config, episodes=1, train_steps=64, today="2026-12-02")
-    for key in ("c1", "c2", "c3"):
+    result = run_throughput_benchmark(
+        config, episodes=1, train_steps=64, today="2026-12-02", hybrid_steps=64
+    )
+    for key in ("c1", "c2", "c3", "c4"):
         assert result[key]["env_steps_per_second"] > 0.0
     assert result["c2"]["solve_time_seconds"]["p95"] > 0.0
     json.dumps(result)

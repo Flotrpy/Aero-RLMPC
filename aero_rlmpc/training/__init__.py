@@ -51,6 +51,7 @@ from aero_rlmpc.training.hybrid_config import (
     load_hybrid_config,
 )
 from aero_rlmpc.training.throughput import (
+    DEFAULT_WORKERS,
     FALLBACK_SEEDS,
     FALLBACK_STEPS,
     SCENARIOS,
@@ -58,6 +59,7 @@ from aero_rlmpc.training.throughput import (
     TARGET_STEPS,
     estimate_hours,
     measure_baseline_throughput,
+    measure_hybrid_throughput,
     measure_ppo_throughput,
     measure_rollout_throughput,
     run_throughput_benchmark,
@@ -89,6 +91,7 @@ __all__ = [
     "CONTROLLER_PPO",
     "CURVE_COLUMNS",
     "CURVE_FILE",
+    "DEFAULT_WORKERS",
     "DEVICES",
     "FALLBACK_SEEDS",
     "FALLBACK_STEPS",
@@ -132,6 +135,7 @@ __all__ = [
     "make_training_vec_env",
     "make_validation_vec_env",
     "measure_baseline_throughput",
+    "measure_hybrid_throughput",
     "measure_ppo_throughput",
     "measure_rollout_throughput",
     "policy_kwargs",

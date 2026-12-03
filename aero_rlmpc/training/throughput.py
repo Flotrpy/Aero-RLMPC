@@ -4,6 +4,7 @@ import math
 import os
 import time
 from collections import Counter
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -17,13 +18,15 @@ from aero_rlmpc.controllers.mpc_benchmark import (
     run_mpc_benchmark,
     write_benchmark,
 )
+from aero_rlmpc.controllers.residual import ResidualConfig, residual_config_to_mapping
 from aero_rlmpc.dynamics import load_vehicle_params
 from aero_rlmpc.envs import DescentEnv, default_config_dir, make_env
 from aero_rlmpc.evaluation.manifest import cpu_info, package_versions
 from aero_rlmpc.evaluation.rollout import run_episode
 from aero_rlmpc.training.config import PPOTrainingConfig
 from aero_rlmpc.training.envs import make_training_vec_env, validation_seeds
-from aero_rlmpc.training.train import build_model
+from aero_rlmpc.training.hybrid_config import HybridTrainingConfig
+from aero_rlmpc.training.train import build_hybrid_model, build_model
 from aero_rlmpc.utils.seeding import seed_everything
 
 TARGET_STEPS = 1_000_000
@@ -37,6 +40,7 @@ SCENARIOS = (
     ("fallback_both", FALLBACK_STEPS, FALLBACK_SEEDS),
 )
 SECONDS_PER_HOUR = 3600.0
+DEFAULT_WORKERS = (1, 4)
 
 write_throughput = write_benchmark
 
@@ -105,19 +109,25 @@ def measure_baseline_throughput(
     }
 
 
-def measure_ppo_throughput(
+def _measure_training(
     config: PPOTrainingConfig,
-    config_dir: str | os.PathLike[str] | None = None,
-    steps: int = 4096,
-    training_seed: int = 0,
+    hybrid: HybridTrainingConfig | None,
+    config_dir: str | os.PathLike[str] | None,
+    steps: int,
+    training_seed: int,
 ) -> dict[str, Any]:
     requested = _positive_int("steps", steps)
     threads = torch.get_num_threads()
     seed_everything(training_seed)
     torch.set_num_threads(config.torch_threads)
-    env = make_training_vec_env(config, training_seed, config_dir=config_dir)
+    residual = None if hybrid is None else hybrid.residual
+    env = make_training_vec_env(config, training_seed, config_dir=config_dir, residual=residual)
     try:
-        model = build_model(config, env, training_seed)
+        model = (
+            build_model(config, env, training_seed)
+            if hybrid is None
+            else build_hybrid_model(hybrid, env, training_seed)
+        )
         started = time.perf_counter()
         model.learn(total_timesteps=requested)
         wall = time.perf_counter() - started
@@ -127,7 +137,7 @@ def measure_ppo_throughput(
         env.close()
         torch.set_num_threads(threads)
     return {
-        "controller": "ppo_c3",
+        "controller": "ppo_c3" if hybrid is None else "hybrid_c4",
         "conditions_split": config.train_split,
         "requested_steps": requested,
         "steps": done,
@@ -143,8 +153,27 @@ def measure_ppo_throughput(
     }
 
 
+def measure_ppo_throughput(
+    config: PPOTrainingConfig,
+    config_dir: str | os.PathLike[str] | None = None,
+    steps: int = 4096,
+    training_seed: int = 0,
+) -> dict[str, Any]:
+    return _measure_training(config, None, config_dir, steps, training_seed)
+
+
+def measure_hybrid_throughput(
+    config: HybridTrainingConfig,
+    config_dir: str | os.PathLike[str] | None = None,
+    steps: int = 2048,
+    training_seed: int = 0,
+) -> dict[str, Any]:
+    result = _measure_training(config.ppo, config, config_dir, steps, training_seed)
+    return {**result, "residual": residual_config_to_mapping(config.residual)}
+
+
 def runtime_estimates(
-    c3_steps_per_second: float, c4_steps_per_second_bound: float, workers: int = 1
+    c3_steps_per_second: float, c4_steps_per_second: float, workers: int = 1
 ) -> list[dict[str, Any]]:
     return [
         {
@@ -153,9 +182,7 @@ def runtime_estimates(
             "seeds": seeds,
             "workers": workers,
             "c3_hours": estimate_hours(steps, seeds, c3_steps_per_second, workers),
-            "c4_hours_lower_bound": estimate_hours(
-                steps, seeds, c4_steps_per_second_bound, workers
-            ),
+            "c4_hours": estimate_hours(steps, seeds, c4_steps_per_second, workers),
         }
         for name, steps, seeds in SCENARIOS
     ]
@@ -166,26 +193,42 @@ def run_throughput_benchmark(
     config_dir: str | os.PathLike[str] | None = None,
     episodes: int = 5,
     train_steps: int = 4096,
-    workers: int = 1,
+    workers: Sequence[int] = DEFAULT_WORKERS,
     today: str | None = None,
+    hybrid_config: HybridTrainingConfig | None = None,
+    hybrid_steps: int = 2048,
 ) -> dict[str, Any]:
     root = default_config_dir() if config_dir is None else Path(config_dir)
+    counts = tuple(_positive_int("workers", count) for count in workers)
+    if not counts:
+        raise ValueError("workers must name at least one worker count")
+    _positive_int("train_steps", train_steps)
+    _positive_int("hybrid_steps", hybrid_steps)
+    hybrid = (
+        HybridTrainingConfig(config, ResidualConfig()) if hybrid_config is None else hybrid_config
+    )
     c1 = measure_baseline_throughput(root, episodes)
     c2 = run_mpc_benchmark(root, episodes, today=today)
     c3 = measure_ppo_throughput(config, root, train_steps)
+    c4 = measure_hybrid_throughput(hybrid, root, hybrid_steps)
     return {
         "date": date.today().isoformat() if today is None else today,
         "c1": c1,
         "c2": c2,
         "c3": c3,
+        "c4": c4,
         "estimates_note": (
-            "Estimated hours = steps x seeds / (steps per second x workers) / 3600. C4 trains "
-            "with the MPC in the loop, so the C2 closed-loop rate is an upper bound on its "
-            "steps per second and the C4 hours are a lower bound."
+            "Estimated hours = steps x seeds / (steps per second x workers) / 3600 using the "
+            "measured C3 and C4 training rates. C4 trains with the MPC in the loop. Multi-worker "
+            "columns assume linear scaling across independent runs and are not measured."
         ),
-        "estimates": runtime_estimates(
-            c3["env_steps_per_second"], c2["env_steps_per_second"], workers
-        ),
+        "estimates": [
+            row
+            for count in counts
+            for row in runtime_estimates(
+                c3["env_steps_per_second"], c4["env_steps_per_second"], count
+            )
+        ],
         "platform": {
             "cpu": cpu_info(),
             "packages": package_versions(),
