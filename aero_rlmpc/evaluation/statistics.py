@@ -892,3 +892,122 @@ def independent_seed_groups(
         probability_of_improvement=probability_of_improvement(left, right),
         min_attainable_p=min_attainable_p_mann_whitney(left.size, right.size),
     )
+
+
+@dataclass(frozen=True)
+class NonInferiorityResult(_Result):
+    method: str
+    n: int
+    margin: float
+    alpha: float
+    treatment_rate: float
+    control_rate: float
+    difference: float
+    treatment_only: int
+    control_only: int
+    discordant: int
+    z: float
+    p_value: float
+    noninferior: bool
+    wald_upper: float
+
+
+def _tango_z(treatment_only: int, control_only: int, n: int, margin: float) -> float:
+    neither = n - treatment_only - control_only
+    complement = 1.0 - margin
+    linear = (
+        treatment_only * complement
+        + control_only * (complement - 2.0 * margin)
+        - 2.0 * neither * margin
+    )
+    constant = control_only * margin * complement
+    control_cell = (linear + math.sqrt(linear**2 + 8.0 * n * constant)) / (4.0 * n)
+    variance = 2.0 * control_cell + margin - margin**2
+    return (treatment_only - control_only - n * margin) / math.sqrt(n * variance)
+
+
+def noninferiority_paired_proportions(
+    treatment: ArrayLike,
+    control: ArrayLike,
+    *,
+    margin: float | None,
+    alpha: float = NONINFERIORITY_ALPHA,
+) -> NonInferiorityResult:
+    """One-sided non-inferiority test for paired adverse-event rates (H5).
+
+    ``treatment`` and ``control`` flag the adverse event (e.g. an episode-level violation) on
+    the same episodes. H0: rate_treatment - rate_control >= margin against
+    H1: rate_treatment - rate_control < margin, rejected at one-sided ``alpha`` when the
+    p-value is below it. The p-value is Phi(z) for Tango's (1998) score statistic, whose
+    variance uses the maximum-likelihood discordant-cell probabilities restricted to the
+    boundary of H0; it remains defined when there are no discordant pairs. ``wald_upper`` is
+    the one-sided (1 - alpha) Wald upper bound of the difference, reported for comparison only.
+    The margin has no default: it must be justified and frozen beforehand (spec 9.2.6).
+    """
+    if margin is None:
+        raise ValueError(
+            "a non-inferiority margin is required; none is assumed (docs/SPECIFICATION.md 9.2.6)"
+        )
+    if isinstance(margin, bool) or not isinstance(margin, int | float):
+        raise TypeError(f"margin must be a number, got {type(margin).__name__}")
+    if not 0.0 < margin < 1.0:
+        raise ValueError(f"margin must lie in (0, 1), got {margin}")
+    if isinstance(alpha, bool) or not isinstance(alpha, int | float) or not 0.0 < alpha < 0.5:
+        raise ValueError(f"alpha must be a number in (0, 0.5), got {alpha!r}")
+    adverse_treatment, adverse_control = _paired_flags(treatment, control)
+    n = int(adverse_treatment.size)
+    treatment_only = int(np.sum(adverse_treatment & ~adverse_control))
+    control_only = int(np.sum(~adverse_treatment & adverse_control))
+    difference = (treatment_only - control_only) / n
+    z = _tango_z(treatment_only, control_only, n, float(margin))
+    standard_error = (
+        math.sqrt(
+            max(treatment_only + control_only - (treatment_only - control_only) ** 2 / n, 0.0)
+        )
+        / n
+    )
+    p_value = float(stats.norm.cdf(z))
+    return NonInferiorityResult(
+        method="tango_score",
+        n=n,
+        margin=float(margin),
+        alpha=float(alpha),
+        treatment_rate=float(np.mean(adverse_treatment)),
+        control_rate=float(np.mean(adverse_control)),
+        difference=difference,
+        treatment_only=treatment_only,
+        control_only=control_only,
+        discordant=treatment_only + control_only,
+        z=z,
+        p_value=p_value,
+        noninferior=p_value < alpha,
+        wald_upper=difference + float(stats.norm.ppf(1.0 - alpha)) * standard_error,
+    )
+
+
+@dataclass(frozen=True)
+class HolmResult(_Result):
+    alpha: float
+    p_values: tuple[float, ...]
+    adjusted: tuple[float, ...]
+    rejected: tuple[bool, ...]
+
+
+def holm_bonferroni(p_values: ArrayLike, alpha: float = 0.05) -> HolmResult:
+    """Holm-Bonferroni step-down adjustment; results keep the input order."""
+    raw = _values("p_values", p_values)
+    if np.any(raw < 0.0) or np.any(raw > 1.0):
+        raise ValueError("p_values must lie in [0, 1]")
+    if isinstance(alpha, bool) or not isinstance(alpha, int | float) or not 0.0 < alpha < 1.0:
+        raise ValueError(f"alpha must be a number in (0, 1), got {alpha!r}")
+    order = np.argsort(raw, kind="stable")
+    scaled = (raw.size - np.arange(raw.size)) * raw[order]
+    stepped = np.minimum(np.maximum.accumulate(scaled), 1.0)
+    adjusted = np.empty_like(raw)
+    adjusted[order] = stepped
+    return HolmResult(
+        alpha=float(alpha),
+        p_values=tuple(float(item) for item in raw),
+        adjusted=tuple(float(item) for item in adjusted),
+        rejected=tuple(bool(item) for item in adjusted <= alpha),
+    )
