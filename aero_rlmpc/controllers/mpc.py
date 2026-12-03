@@ -55,6 +55,19 @@ class MPCSolution:
         return self.fallback != FALLBACK_NONE
 
 
+def solution_diagnostics(solution: MPCSolution) -> dict[str, Any]:
+    return {
+        "solve_time": solution.solve_time,
+        "status": solution.status,
+        "fallback": solution.fallback,
+        "fallback_used": solution.fallback_used,
+        "objective": solution.objective,
+        "predicted_next_state": solution.predicted_next_state,
+        "tilt_slack": solution.tilt_slack,
+        "altitude_slack": solution.altitude_slack,
+    }
+
+
 def _usable(solution: QPSolution) -> bool:
     actions = solution.actions
     return bool(
@@ -221,17 +234,7 @@ class MPCController(Controller):
 
     def act(self, observation: ArrayLike) -> tuple[NDArray[np.float64], dict[str, Any]]:
         solution = self.solve(observation)
-        diagnostics = {
-            "solve_time": solution.solve_time,
-            "status": solution.status,
-            "fallback": solution.fallback,
-            "fallback_used": solution.fallback_used,
-            "objective": solution.objective,
-            "predicted_next_state": solution.predicted_next_state,
-            "tilt_slack": solution.tilt_slack,
-            "altitude_slack": solution.altitude_slack,
-        }
-        return solution.action, diagnostics
+        return solution.action, solution_diagnostics(solution)
 
 
 def load_mpc_controller(config_dir: str | os.PathLike[str] | None = None) -> MPCController:

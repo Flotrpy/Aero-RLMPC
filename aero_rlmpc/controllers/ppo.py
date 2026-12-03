@@ -51,6 +51,18 @@ def load_normalizer(path: str | os.PathLike[str]) -> ObservationNormalizer | Non
     )
 
 
+def resolve_run_files(run_dir: str | os.PathLike[str], source: str = "final") -> tuple[Path, Path]:
+    if source not in RUN_SOURCES:
+        raise ValueError(f"source must be one of {list(RUN_SOURCES)}, got {source!r}")
+    if source == "final":
+        folder = Path(run_dir) / FINAL_DIR
+        return folder / MODEL_FILE, folder / NORMALIZATION_FILE
+    checkpoint = latest_checkpoint(run_dir)
+    if checkpoint is None:
+        raise ConfigError(f"no checkpoint found in {os.fspath(run_dir)}")
+    return checkpoint.model_path, checkpoint.normalization_path
+
+
 class PPOController(Controller):
     def __init__(self, model: PPO, normalizer: ObservationNormalizer | None = None) -> None:
         if not isinstance(model, PPO):
@@ -76,17 +88,7 @@ class PPOController(Controller):
     def from_run_dir(
         cls, run_dir: str | os.PathLike[str], source: str = "final", device: str = "cpu"
     ) -> PPOController:
-        if source not in RUN_SOURCES:
-            raise ValueError(f"source must be one of {list(RUN_SOURCES)}, got {source!r}")
-        if source == "final":
-            folder = Path(run_dir) / FINAL_DIR
-            model_path, normalization_path = folder / MODEL_FILE, folder / NORMALIZATION_FILE
-        else:
-            checkpoint = latest_checkpoint(run_dir)
-            if checkpoint is None:
-                raise ConfigError(f"no checkpoint found in {os.fspath(run_dir)}")
-            model_path, normalization_path = checkpoint.model_path, checkpoint.normalization_path
-        return cls.from_files(model_path, normalization_path, device)
+        return cls.from_files(*resolve_run_files(run_dir, source), device)
 
     @property
     def normalizer(self) -> ObservationNormalizer | None:
