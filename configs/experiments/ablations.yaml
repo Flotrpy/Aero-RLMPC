@@ -1,0 +1,27 @@
+# Ablations in the priority order of docs/SPECIFICATION.md §8.4, on a reduced budget (spec §8.4: "may use the fallback budget").
+# Exploratory: no confirmatory tests. Levels equal to the shipped nominal setting are folded into the nominal condition.
+experiment:
+  name: ablations
+  kind: ablations
+  description: One-factor-at-a-time ablations of residual scale, observation, initialization, horizon and lag.
+  budget: fallback_both
+  controllers: [baseline, mpc, ppo, hybrid]
+  training:
+    seeds: {start: 0, count: 10}
+    total_timesteps: 1000000
+    ppo_config: controllers/ppo.yaml
+    hybrid_config: controllers/hybrid.yaml
+    fallback: {seeds: 5, total_timesteps: 500000}
+  evaluation:
+    checkpoint: final
+    splits: {id_test: 200, ood_wind: 200}
+  analysis:
+    success_threshold: 0.8
+    estimands: {}
+    non_inferiority: null
+  ablations:
+    rho_beta: [0.05, 0.1, 0.2, 0.5]
+    residual_observation: [full, reduced]
+    residual_init: [zero, default]
+    horizon: [10, 20, 30]
+    actuator_lag: [0.0, 0.1]

@@ -1,0 +1,23 @@
+# Sensitivity analysis of provisional parameters. See docs/SPECIFICATION.md §8.6.
+# Frozen controllers from the source experiment are evaluated without retraining on ID-test seeds.
+# The k_D and rho_s sweeps multiply the nominal value; their levels are provisional (the specification gives none).
+experiment:
+  name: sensitivity
+  kind: sensitivity
+  description: T_max, k_D and rho_s sweeps on ID-test seeds and threshold re-scoring of the main results.
+  source: main
+  controllers: [baseline, mpc, ppo, hybrid]
+  evaluation:
+    checkpoint: final
+    splits: {id_test: 200}
+  analysis:
+    success_threshold: 0.8
+    estimands: {}
+    non_inferiority: null
+  sensitivity:
+    thresholds:
+      v_soft: [0.05, 0.10, 0.20]
+      d_pad: [0.025, 0.05, 0.10]
+    max_thrust: [1.5, 2.0, 2.5]
+    drag_scale: [0.5, 1.0, 1.5, 2.0]
+    density_scale: [0.8, 1.0, 1.2]

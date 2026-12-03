@@ -1,0 +1,21 @@
+# Main experiment: four controllers on the held-out splits. See docs/SPECIFICATION.md §7, §8.3 and §9.
+# The budget is a recorded decision, not a default. It is provisional until docs/COMPUTE_BUDGET.md is filled.
+experiment:
+  name: main
+  kind: main
+  description: Four-way comparison of C1 to C4 on the ID-test, held-out and calm-nominal splits.
+  budget: target
+  controllers: [baseline, mpc, ppo, hybrid]
+  training:
+    seeds: {start: 0, count: 10}
+    total_timesteps: 1000000
+    ppo_config: controllers/ppo.yaml
+    hybrid_config: controllers/hybrid.yaml
+    fallback: {seeds: 5, total_timesteps: 500000}
+  evaluation:
+    checkpoint: final
+    splits: {id_test: 200, ood_wind: 200, ood_atmos: 200, ood_combined: 200, calm_nominal: 50}
+  analysis:
+    success_threshold: 0.8
+    estimands: {}
+    non_inferiority: null
