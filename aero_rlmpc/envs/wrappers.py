@@ -9,7 +9,6 @@ from numpy.typing import ArrayLike, NDArray
 
 from aero_rlmpc.controllers.residual import (
     RESIDUAL_ACTION_DIM,
-    RESIDUAL_OBSERVATION_DIM,
     ResidualConfig,
     combine,
     residual_observation,
@@ -67,7 +66,7 @@ class ResidualActionWrapper(gym.Wrapper[Any, Any, Any, Any]):
         self._fallback = False
         self._solve_time = 0.0
         self.observation_space = spaces.Box(
-            -np.inf, np.inf, shape=(RESIDUAL_OBSERVATION_DIM,), dtype=np.float64
+            -np.inf, np.inf, shape=(residual.observation_dim,), dtype=np.float64
         )
         self.action_space = spaces.Box(-1.0, 1.0, shape=(RESIDUAL_ACTION_DIM,), dtype=np.float64)
 
@@ -112,5 +111,9 @@ class ResidualActionWrapper(gym.Wrapper[Any, Any, Any, Any]):
         self._fallback = solution.fallback_used
         self._solve_time = solution.solve_time
         return residual_observation(
-            observation, solution.action, solution.predicted_next_state, solution.fallback_used
+            observation,
+            solution.action,
+            solution.predicted_next_state,
+            solution.fallback_used,
+            self._config.include_mpc_features,
         )

@@ -12,7 +12,6 @@ from aero_rlmpc.controllers.mpc import MPCController, load_mpc_controller, solut
 from aero_rlmpc.controllers.ppo import ObservationNormalizer, load_normalizer, resolve_run_files
 from aero_rlmpc.controllers.residual import (
     RESIDUAL_ACTION_DIM,
-    RESIDUAL_OBSERVATION_DIM,
     ResidualConfig,
     combine,
     residual_observation,
@@ -40,9 +39,9 @@ class HybridController(Controller):
             raise TypeError(f"mpc must be an MPCController, got {type(mpc).__name__}")
         if not isinstance(config, ResidualConfig):
             raise TypeError(f"config must be a ResidualConfig, got {type(config).__name__}")
-        if model.observation_space.shape != (RESIDUAL_OBSERVATION_DIM,):
+        if model.observation_space.shape != (config.observation_dim,):
             raise ValueError(
-                f"model must observe the {RESIDUAL_OBSERVATION_DIM}-D residual observation, "
+                f"model must observe the {config.observation_dim}-D residual observation, "
                 f"got shape {model.observation_space.shape}"
             )
         if model.action_space.shape != (RESIDUAL_ACTION_DIM,):
@@ -93,7 +92,11 @@ class HybridController(Controller):
         raw = as_observation(observation)
         solution = self._mpc.solve(raw)
         features = residual_observation(
-            raw, solution.action, solution.predicted_next_state, solution.fallback_used
+            raw,
+            solution.action,
+            solution.predicted_next_state,
+            solution.fallback_used,
+            self._config.include_mpc_features,
         )
         normalized = features if self._normalizer is None else self._normalizer.normalize(features)
         policy_action, _ = self._model.predict(normalized, deterministic=True)

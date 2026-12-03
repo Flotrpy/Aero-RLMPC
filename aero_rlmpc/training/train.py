@@ -137,7 +137,8 @@ def zero_residual_head(model: PPO) -> None:
 
 def build_hybrid_model(config: HybridTrainingConfig, env: VecEnv, training_seed: int) -> PPO:
     model = build_model(config.ppo, env, training_seed)
-    zero_residual_head(model)
+    if config.residual.zero_init:
+        zero_residual_head(model)
     return model
 
 

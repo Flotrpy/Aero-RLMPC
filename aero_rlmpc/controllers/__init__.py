@@ -20,6 +20,7 @@ from aero_rlmpc.controllers.mpc_problem import (
 )
 from aero_rlmpc.controllers.residual import (
     CHANNEL_RANGE,
+    REDUCED_RESIDUAL_OBSERVATION_DIM,
     RESIDUAL_ACTION_DIM,
     RESIDUAL_OBSERVATION_DIM,
     ResidualConfig,
@@ -32,6 +33,7 @@ from aero_rlmpc.controllers.residual import (
 __all__ = [
     "CHANNEL_RANGE",
     "OBSERVATION_DIM",
+    "REDUCED_RESIDUAL_OBSERVATION_DIM",
     "RESIDUAL_ACTION_DIM",
     "RESIDUAL_OBSERVATION_DIM",
     "BaselineController",

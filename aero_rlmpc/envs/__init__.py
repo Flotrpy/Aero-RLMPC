@@ -19,6 +19,11 @@ from aero_rlmpc.envs.descent_env import (
     default_config_dir,
     make_env,
 )
+from aero_rlmpc.envs.overrides import (
+    ConfigOverrides,
+    overlay_config_dir,
+    overrides_from_config,
+)
 from aero_rlmpc.envs.scenarios import (
     SPLIT_ATMOSPHERE_PRESET,
     Scenario,
@@ -55,6 +60,7 @@ __all__ = [
     "SPLIT_ATMOSPHERE_PRESET",
     "ActionRescaleWrapper",
     "ActuatorConfig",
+    "ConfigOverrides",
     "DescentEnv",
     "EnvConfig",
     "InitialStateBox",
@@ -75,6 +81,8 @@ __all__ = [
     "env_config_from_config",
     "load_env_config",
     "make_env",
+    "overlay_config_dir",
+    "overrides_from_config",
     "register_envs",
     "rescale_action",
     "resolve_atmosphere_preset",
