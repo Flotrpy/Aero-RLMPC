@@ -17,6 +17,7 @@ from aero_rlmpc.experiments.config import CONTROLLERS, TEST_SPLITS
 
 FORMATS = ("png", "pdf")
 DPI = 200
+SCREEN_DPI = 100
 CAPTION_WIDTH = 118
 SPLIT_ORDER = ("validation", *TEST_SPLITS)
 UNTRAINED = "not trained"

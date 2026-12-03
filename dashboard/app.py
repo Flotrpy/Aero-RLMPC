@@ -27,7 +27,7 @@ from aero_rlmpc.visualization.dashboard_data import (
     success_rows,
     training_rows,
 )
-from aero_rlmpc.visualization.style import figure_png
+from aero_rlmpc.visualization.style import SCREEN_DPI, figure_png
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SUMMARY_ROOT = Path(os.environ.get("AERO_RLMPC_SUMMARY_ROOT", REPO_ROOT / "results" / "summaries"))
@@ -53,7 +53,7 @@ def show_figures(data: ExperimentData, condition: str, page: str) -> None:
     figures, skipped = build_figures(data.tables, condition, PAGE_FIGURES[page])
     for name, figure in figures.items():
         st.subheader(FIGURE_SPECS[name].title)
-        st.image(figure_png(figure))
+        st.image(figure_png(figure, SCREEN_DPI))
     for name, reason in skipped.items():
         st.caption(f"{FIGURE_SPECS[name].title}: not available ({reason}).")
 

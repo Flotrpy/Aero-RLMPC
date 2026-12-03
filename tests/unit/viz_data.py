@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -103,3 +104,21 @@ def build_summary(
     write_table(sweep_frame(), directory / "sensitivity_sweeps.csv")
     write_table(effects_frame(), directory / "ablation_effects.csv")
     return directory
+
+
+def thin_summary(source: Path, target: Path) -> Path:
+    target.mkdir(parents=True, exist_ok=True)
+    for name in (
+        "success_rates",
+        "compute",
+        "failure_categories",
+        "learning_efficiency",
+        "hypothesis_tests",
+        "sensitivity_sweeps",
+        "ablation_effects",
+    ):
+        shutil.copyfile(source / f"{name}.csv", target / f"{name}.csv")
+    descriptive = pd.read_csv(source / "descriptive.csv", encoding="utf-8")
+    thin = descriptive[descriptive["metric"] == "success"]
+    thin.to_csv(target / "descriptive.csv", index=False, encoding="utf-8")
+    return target
