@@ -18,9 +18,20 @@ from aero_rlmpc.controllers.mpc_problem import (
     horizon_reference,
     terminal_cost,
 )
+from aero_rlmpc.controllers.residual import (
+    CHANNEL_RANGE,
+    RESIDUAL_ACTION_DIM,
+    RESIDUAL_OBSERVATION_DIM,
+    ResidualConfig,
+    combine,
+    residual_observation,
+)
 
 __all__ = [
+    "CHANNEL_RANGE",
     "OBSERVATION_DIM",
+    "RESIDUAL_ACTION_DIM",
+    "RESIDUAL_OBSERVATION_DIM",
     "BaselineController",
     "BaselineGains",
     "Controller",
@@ -29,13 +40,16 @@ __all__ = [
     "MPCProblem",
     "MPCSolution",
     "QPSolution",
+    "ResidualConfig",
     "as_observation",
     "baseline_gains_from_config",
+    "combine",
     "horizon_reference",
     "load_baseline_gains",
     "load_mpc_config",
     "load_mpc_controller",
     "mpc_config_from_config",
     "mpc_config_to_mapping",
+    "residual_observation",
     "terminal_cost",
 ]
