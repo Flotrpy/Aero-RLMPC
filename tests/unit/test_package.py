@@ -12,6 +12,7 @@ import aero_rlmpc.envs
 import aero_rlmpc.evaluation
 import aero_rlmpc.training
 import aero_rlmpc.utils
+import aero_rlmpc.visualization
 
 
 def test_version_matches_pyproject(repo_root: Path) -> None:
@@ -34,6 +35,7 @@ def test_public_api() -> None:
         aero_rlmpc.controllers,
         aero_rlmpc.evaluation,
         aero_rlmpc.training,
+        aero_rlmpc.visualization,
     ],
 )
 def test_subpackage_exports_exist(module: ModuleType) -> None:

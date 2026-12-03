@@ -64,6 +64,7 @@ filterwarnings = [
     "error",
     "ignore:'encoding' argument not specified:EncodingWarning:stable_baselines3",
     "ignore:UTF-8 Mode affects locale.getpreferredencoding:EncodingWarning:torch._inductor.cpp_builder",
+    "ignore:'encoding' argument not specified:EncodingWarning:matplotlib.font_manager",
 ]
 
 [tool.coverage.run]
