@@ -76,10 +76,42 @@ python scripts/analyze_experiment.py --config configs/experiments/main.yaml
 
 Tables and `report.md` are written to `results/summaries/<experiment>/`.
 
-## 10. Commit only the summaries
+## 10. Dashboard and figures
+
+All of these read only the committed summary tables in `results/summaries/<experiment>/` (and, for the trajectory viewer, figures in `figures/<experiment>/`). They never train anything. With no summaries present they show the message "No experiment results yet" instead of any numbers.
+
+Write the summary tables for the experiment (skip this if they already exist):
 
 ```powershell
-git add results/summaries docs/FROZEN_CONFIG.md docs/COMPUTE_BUDGET.md configs/experiments
+python scripts/analyze_experiment.py --config configs/experiments/main.yaml
+```
+
+Write the publication figures as PNG and PDF to `figures/main/`:
+
+```powershell
+python scripts/make_figures.py --experiment main
+```
+
+Useful options: `--format png`, `--figures success_rates degradation`, `--condition nominal`, and `--episode-distributions --raw-root results/raw/main` for per-episode box plots from the raw records. To replay evaluation episodes (the same seed for every controller) and save a GIF as well, add `--trajectory-seed <seed from the id_test range> --animate`; learned controllers are included with `--trajectory-controllers baseline mpc ppo hybrid --raw-root results/raw/main`.
+
+Start the local dashboard (pages: Overview, Controller comparison, Touchdown errors, Tracking & effort, Robustness, Training, Statistics, Trajectory viewer):
+
+```powershell
+streamlit run dashboard/app.py
+```
+
+If Streamlit is a problem, write a self-contained static HTML report with the embedded figures instead:
+
+```powershell
+python scripts/make_report.py --experiment main
+```
+
+The report is written to `figures/main/report.html`; open it in any browser.
+
+## 11. Commit only the summaries and figures
+
+```powershell
+git add results/summaries figures docs/FROZEN_CONFIG.md docs/COMPUTE_BUDGET.md configs/experiments
 ```
 ```powershell
 git status
