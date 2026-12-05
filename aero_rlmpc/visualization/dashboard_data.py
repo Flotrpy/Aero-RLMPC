@@ -28,7 +28,7 @@ from aero_rlmpc.experiments.analysis import (
     THRESHOLD_COLUMNS,
 )
 from aero_rlmpc.experiments.config import NOMINAL_CONDITION
-from aero_rlmpc.utils import ConfigError
+from aero_rlmpc.utils import ConfigError, validate_seed
 from aero_rlmpc.visualization.style import SPLIT_ORDER, ordered_controllers, ordered_splits
 
 NO_RESULTS_MESSAGE = "No experiment results yet — see docs/RUNNING_EXPERIMENTS.md."
@@ -78,7 +78,7 @@ def trajectory_stem(kind: str, split: str, episode_seed: int) -> str:
         raise ValueError(f"kind must be one of {list(TRAJECTORY_PREFIXES)}, got {kind!r}")
     if not re.fullmatch(r"[A-Za-z0-9_]+", split):
         raise ValueError(f"split must be alphanumeric with underscores, got {split!r}")
-    return f"{TRAJECTORY_PREFIXES[kind]}_{split}_seed{int(episode_seed)}"
+    return f"{TRAJECTORY_PREFIXES[kind]}_{split}_seed{validate_seed(episode_seed)}"
 
 
 @dataclass(frozen=True)

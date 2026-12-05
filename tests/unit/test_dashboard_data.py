@@ -205,6 +205,23 @@ def test_trajectory_stems_are_stable_and_validated() -> None:
         trajectory_stem("xz", "id/test", 1)
 
 
+@pytest.mark.parametrize("seed", [-1, 1.9, True, "7"])
+def test_trajectory_stems_reject_seeds_that_could_not_be_found_again(seed: object) -> None:
+    with pytest.raises((TypeError, ValueError)):
+        trajectory_stem("xz", "id_test", seed)  # type: ignore[arg-type]
+
+
+def test_trajectory_stems_round_trip_through_discovery(tmp_path: Path) -> None:
+    for kind, suffix in (("xz", "png"), ("series", "png"), ("gif", "gif")):
+        (tmp_path / f"{trajectory_stem(kind, 'ood_wind', 200_007)}.{suffix}").write_bytes(b"x")
+    found = trajectory_files(tmp_path)
+    assert {(item.kind, item.split, item.episode_seed) for item in found} == {
+        ("xz", "ood_wind", 200_007),
+        ("series", "ood_wind", 200_007),
+        ("gif", "ood_wind", 200_007),
+    }
+
+
 def test_trajectory_files_are_indexed_by_split_and_seed(tmp_path: Path) -> None:
     names = [
         "trajectory_xz_ood_wind_seed200001.png",
