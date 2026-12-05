@@ -5,9 +5,9 @@ Tracker for the project-wide commit target described in section 16 of [SPECIFICA
 | Item | Value |
 |---|---|
 | Project-wide target | 300 meaningful commits |
-| Total meaningful commits completed | 109 |
-| Latest completed milestone | M12, Documentation and paper. M10 experiment tooling is complete; the experiment runs themselves are pending on the author's computer |
-| Date of latest recorded milestone (EST) | 2026-12-03 |
+| Total meaningful commits completed | 126 |
+| Latest completed milestone | M13, Hardening and release preparation. The v1.0.0 tag waits for the experiment results. M10 experiment tooling is complete; the experiment runs themselves are pending on the author's computer |
+| Date of latest recorded milestone (EST) | 2026-12-05 |
 
 ## Commits per milestone
 
@@ -28,8 +28,8 @@ Planned counts are estimates from section 14.2 of the specification, not quotas.
 | M10 | Experiments | 24 | 9 |
 | M11 | Visualization and dashboard | 24 | 8 |
 | M12 | Documentation and paper | 20 | 8 |
-| M13 | Hardening and release | 14 | 0 |
-| | **Total** | **300** | **109** |
+| M13 | Hardening and release | 14 | 17 |
+| | **Total** | **300** | **126** |
 
 ## M0 commits
 
@@ -183,6 +183,26 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 7. `docs: document M12 in README`
 8. `docs: record reference audit decision and M12 progress`
 
+## M13 commits
+
+1. `fix: validate the last seed of seed ranges and seed splits`
+2. `fix: reject trajectory file seeds that discovery cannot find again`
+3. `fix: compute difference shape coefficients on rescaled values`
+4. `test: add property-based tests for statistics and learning curves`
+5. `test: add property-based tests for seed-split disjointness`
+6. `test: add property-based tests for action clipping and controller outputs`
+7. `test: add end-to-end pipeline smoke test`
+8. `test: add golden-metric regression for fixed-seed C1 and C2 rollouts`
+9. `ci: add manual and weekly slow-test workflow and a job timeout`
+10. `chore: add optional local Ruff pre-commit hooks`
+11. `docs: add changelog`
+12. `docs: add release checklist for v1.0.0`
+13. `docs: add security policy and contributing guide`
+14. `build: add project URLs, keywords and a source distribution manifest`
+15. `test: scan root documents and check the changelog and release checklist`
+16. `docs: document M13 hardening and the release path in README`
+17. `docs: record M13 progress in commit tracker`
+
 ## CI status
 
 - M0 (`80950d5`), M1 (`172a735`) and M2 (`1a9162e`): GitHub Actions passed on all four jobs (Ubuntu and Windows, Python 3.11 and 3.12).
@@ -191,6 +211,7 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 - M9 (`b51a612`): passed on all four jobs.
 - M7 (`ede0511`) and M8 (`71c57cf`): failed on the two Windows jobs. On Windows, PyTorch's `torch._inductor.cpp_builder` calls `locale.getpreferredencoding()` at import, which raises an EncodingWarning under `PYTHONWARNDEFAULTENCODING=1`. Fixed with a warning filter scoped to that module in `fix: ignore PyTorch inductor encoding warning on Windows`.
 - M10 tooling (`235a76c`): passed on all four jobs.
+- M11 (`6bb84dc`) and M12 (`d989afc`): passed on all four jobs.
 - Later pushes are checked when GitHub reports their runs.
 
 ## Remaining work
@@ -199,7 +220,7 @@ M1 finished with 6 commits against an estimate of 20. Estimates are not quotas, 
 - M10 pilot questions already recorded: C1 re-tuning with disturbances on, and PPO stability settings (validation seeds only).
 - M11 figures and the dashboard are generated from committed summaries once the experiment runs exist.
 - Paper results remain `[pending]` until the experiment runs finish.
-- M13 has not started.
+- Release: follow `docs/RELEASE_CHECKLIST.md` after the experiment runs (commit summaries and figures, fill the paper's `[pending]` values, bump the version, tag v1.0.0).
 
 ## Counting rules
 
