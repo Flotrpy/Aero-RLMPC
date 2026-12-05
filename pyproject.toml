@@ -11,12 +11,23 @@ requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Affan Shaik" }]
+keywords = [
+    "model predictive control",
+    "reinforcement learning",
+    "residual policy learning",
+    "simulation",
+    "education",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Topic :: Education",
     "Topic :: Scientific/Engineering",
 ]
 dependencies = [
@@ -29,6 +40,12 @@ dependencies = [
     "pandas>=2.1,<4",
     "matplotlib>=3.8,<4",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Flotrpy/Aero-RLMPC"
+Repository = "https://github.com/Flotrpy/Aero-RLMPC"
+Issues = "https://github.com/Flotrpy/Aero-RLMPC/issues"
+Changelog = "https://github.com/Flotrpy/Aero-RLMPC/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 rl = ["torch>=2.2,<3", "stable-baselines3>=2.3,<3"]
