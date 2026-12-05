@@ -1,0 +1,114 @@
+{
+  "description": "Regression reference: fixed-seed C1 and C2 rollouts on the shipped configs. Not experiment results.",
+  "episodes_per_split": 2,
+  "rollouts": {
+    "baseline": {
+      "calm_nominal": [
+        {
+          "episode_seed": 500000,
+          "success": true,
+          "failure_category": "none",
+          "steps": 229,
+          "terminal_miss": 0.0085851438,
+          "terminal_speed": 0.0350842172,
+          "rms_position_error": 0.2381647853,
+          "rms_velocity_error": 0.0749636512,
+          "control_effort": 0.5829590792,
+          "control_smoothness": 5.6473206881
+        },
+        {
+          "episode_seed": 500001,
+          "success": true,
+          "failure_category": "none",
+          "steps": 268,
+          "terminal_miss": 0.0045139403,
+          "terminal_speed": 0.0312563066,
+          "rms_position_error": 0.0522698756,
+          "rms_velocity_error": 0.0534820674,
+          "control_effort": 0.3610163737,
+          "control_smoothness": 6.508241009
+        }
+      ],
+      "id_test": [
+        {
+          "episode_seed": 100000,
+          "success": true,
+          "failure_category": "none",
+          "steps": 361,
+          "terminal_miss": 0.0071531706,
+          "terminal_speed": 0.0314874327,
+          "rms_position_error": 0.0553580371,
+          "rms_velocity_error": 0.0376410727,
+          "control_effort": 0.3606608362,
+          "control_smoothness": 8.0632141502
+        },
+        {
+          "episode_seed": 100001,
+          "success": true,
+          "failure_category": "none",
+          "steps": 379,
+          "terminal_miss": 0.0037177811,
+          "terminal_speed": 0.0315765378,
+          "rms_position_error": 0.0773592105,
+          "rms_velocity_error": 0.0433571764,
+          "control_effort": 0.2428904078,
+          "control_smoothness": 9.5031269159
+        }
+      ]
+    },
+    "mpc": {
+      "calm_nominal": [
+        {
+          "episode_seed": 500000,
+          "success": true,
+          "failure_category": "none",
+          "steps": 242,
+          "terminal_miss": 0.0034958661,
+          "terminal_speed": 0.0309568303,
+          "rms_position_error": 0.1803543566,
+          "rms_velocity_error": 0.0782816586,
+          "control_effort": 1.5089452922,
+          "control_smoothness": 5.6496685554
+        },
+        {
+          "episode_seed": 500001,
+          "success": true,
+          "failure_category": "none",
+          "steps": 239,
+          "terminal_miss": 0.0055974082,
+          "terminal_speed": 0.0269819484,
+          "rms_position_error": 0.0343021931,
+          "rms_velocity_error": 0.0253352646,
+          "control_effort": 0.6655979093,
+          "control_smoothness": 5.6714220906
+        }
+      ],
+      "id_test": [
+        {
+          "episode_seed": 100000,
+          "success": true,
+          "failure_category": "none",
+          "steps": 257,
+          "terminal_miss": 0.0043641502,
+          "terminal_speed": 0.0274894731,
+          "rms_position_error": 0.0564477699,
+          "rms_velocity_error": 0.0262881507,
+          "control_effort": 0.6482272556,
+          "control_smoothness": 5.8298530302
+        },
+        {
+          "episode_seed": 100001,
+          "success": true,
+          "failure_category": "none",
+          "steps": 260,
+          "terminal_miss": 0.0061143414,
+          "terminal_speed": 0.0253131024,
+          "rms_position_error": 0.0828949983,
+          "rms_velocity_error": 0.041951838,
+          "control_effort": 0.3736522676,
+          "control_smoothness": 6.4582019907
+        }
+      ]
+    }
+  }
+}
