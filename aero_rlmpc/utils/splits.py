@@ -4,7 +4,7 @@ import os
 from typing import Any
 
 from aero_rlmpc.utils.config import ConfigError, load_config
-from aero_rlmpc.utils.seeding import check_disjoint
+from aero_rlmpc.utils.seeding import check_disjoint, seed_range
 
 
 def _is_int(value: Any) -> bool:
@@ -24,7 +24,10 @@ def load_seed_splits(path: str | os.PathLike[str]) -> dict[str, range]:
             raise ConfigError(f"seed split {name!r}: start must be an integer >= 0")
         if not _is_int(count) or count <= 0:
             raise ConfigError(f"seed split {name!r}: count must be an integer > 0")
-        splits[str(name)] = range(start, start + count)
+        try:
+            splits[str(name)] = seed_range(start, count)
+        except ValueError as exc:
+            raise ConfigError(f"seed split {name!r}: {exc}") from exc
     try:
         check_disjoint(splits)
     except ValueError as exc:

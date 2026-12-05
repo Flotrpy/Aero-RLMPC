@@ -76,6 +76,12 @@ def test_malformed_entries(tmp_yaml, body: str) -> None:
         load_seed_splits(tmp_yaml(body))
 
 
+def test_range_beyond_the_seed_limit_is_a_config_error(tmp_yaml) -> None:
+    path = tmp_yaml(f"seed_splits: {{a: {{start: {2**63 - 2}, count: 5}}}}")
+    with pytest.raises(ConfigError, match="seed split 'a'"):
+        load_seed_splits(path)
+
+
 def test_missing_file(tmp_path: Path) -> None:
     with pytest.raises(ConfigError):
         load_seed_splits(tmp_path / "missing.yaml")

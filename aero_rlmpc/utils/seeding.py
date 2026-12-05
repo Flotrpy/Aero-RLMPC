@@ -74,7 +74,8 @@ def seed_range(start: int, count: int) -> range:
         raise TypeError(f"count must be an integer, got {type(count).__name__}")
     if count <= 0:
         raise ValueError(f"count must be positive, got {count}")
-    return range(first, first + int(count))
+    last = validate_seed(first + int(count) - 1)
+    return range(first, last + 1)
 
 
 def check_disjoint(named: Mapping[str, range]) -> None:

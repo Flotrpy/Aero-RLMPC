@@ -227,6 +227,15 @@ class TestSeedRange:
         with pytest.raises(TypeError):
             seed_range(0, count)
 
+    def test_last_seed_must_stay_below_two_to_the_63(self) -> None:
+        top = 2**63 - 1
+        assert seed_range(top, 1) == range(top, top + 1)
+        assert seed_range(top - 4, 5)[-1] == top
+        with pytest.raises(ValueError, match="seed must satisfy"):
+            seed_range(top, 2)
+        with pytest.raises(ValueError, match="seed must satisfy"):
+            seed_range(0, 2**63 + 1)
+
 
 class TestCheckDisjoint:
     def test_disjoint_passes(self) -> None:
