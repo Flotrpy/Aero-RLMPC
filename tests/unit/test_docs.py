@@ -18,6 +18,7 @@ FORBIDDEN = ("claude", "anthropic", "co-authored-by")
 # The frozen specification quotes the attribution rules of its section 16 verbatim, so it
 # necessarily names the forbidden terms. Every other documentation file must be free of them.
 FORBIDDEN_EXEMPT = frozenset({"docs/SPECIFICATION.md"})
+ROOT_DOCUMENTS = ("README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md")
 PENDING_CELLS = frozenset({"[pending]", "n/a", ""})
 
 
@@ -26,7 +27,8 @@ def _read(path: Path) -> str:
 
 
 def _markdown_files(root: Path) -> list[Path]:
-    files = [root / "README.md", *sorted((root / "docs").glob("*.md"))]
+    files = [root / name for name in ROOT_DOCUMENTS]
+    files += sorted((root / "docs").glob("*.md"))
     files += sorted((root / "paper").glob("*.md"))
     return files
 
@@ -58,6 +60,10 @@ def test_markdown_files_are_found(repo_root: Path) -> None:
     names = {path.relative_to(repo_root).as_posix() for path in _markdown_files(repo_root)}
     assert {
         "README.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "docs/RELEASE_CHECKLIST.md",
         "docs/ARCHITECTURE.md",
         "docs/REFERENCES.md",
         "docs/REPRODUCIBILITY.md",
@@ -212,3 +218,24 @@ def test_forbidden_scan_covers_the_new_documents(repo_root: Path) -> None:
     names = {path.relative_to(repo_root).as_posix() for path in _forbidden_scan_files(repo_root)}
     assert "docs/SPECIFICATION.md" not in names
     assert {"README.md", "CITATION.cff", "paper/paper.md", "docs/REFERENCES.md"} <= names
+
+
+def test_changelog_has_an_unreleased_section_and_no_release_yet(repo_root: Path) -> None:
+    lines = _read(repo_root / "CHANGELOG.md").splitlines()
+    versions = [line for line in lines if line.startswith("## ")]
+    assert versions == ["## [Unreleased]"]
+    assert {"### Added", "### Fixed", "### Not yet done"} <= set(lines)
+
+
+def test_release_checklist_names_every_step_that_needs_the_experiments(repo_root: Path) -> None:
+    text = _read(repo_root / "docs" / "RELEASE_CHECKLIST.md")
+    for term in (
+        "RUNNING_EXPERIMENTS.md",
+        "FROZEN_CONFIG.md",
+        "[pending",
+        "pyproject.toml",
+        "CITATION.cff",
+        "git tag",
+    ):
+        assert term in text, term
+    assert "- [x]" not in text, "the checklist must start unticked"
