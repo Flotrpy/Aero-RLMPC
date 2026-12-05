@@ -448,3 +448,13 @@ def test_results_are_json_serializable() -> None:
     ):
         document = result.to_dict()
         assert json.loads(json.dumps(document)) == document
+
+
+@pytest.mark.parametrize("scale", [1e-131, 1e-200, 1e150])
+def test_difference_profile_shape_is_scale_free_even_where_powers_would_overflow(
+    scale: float,
+) -> None:
+    reference = difference_profile([-1.0, 0.0, 0.0, 2.0])
+    profile = difference_profile([-scale, 0.0, 0.0, 2.0 * scale])
+    assert profile.skewness == pytest.approx(reference.skewness)
+    assert profile.excess_kurtosis == pytest.approx(reference.excess_kurtosis)

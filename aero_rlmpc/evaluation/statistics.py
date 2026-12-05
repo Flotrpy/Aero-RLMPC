@@ -230,15 +230,19 @@ def difference_profile(differences: ArrayLike) -> DifferenceProfile:
     _, multiplicity = np.unique(nonzero, return_counts=True)
     zeros = int(d.size - nonzero.size)
     centered = d - np.mean(d)
-    m2 = float(np.mean(centered**2))
+    # Moments of the rescaled values: the coefficients are scale free, and rescaling keeps tiny
+    # (or huge) differences from underflowing (or overflowing) the powers of the variance.
+    spread = float(np.max(np.abs(centered)))
+    scaled = centered / spread if spread > 0.0 else centered
+    m2 = float(np.mean(scaled**2))
     shaped = d.size >= 3 and m2 > 0.0
     return DifferenceProfile(
         n=int(d.size),
         n_zero=zeros,
         zero_fraction=zeros / d.size,
         n_tied_abs=int(np.sum(multiplicity[multiplicity > 1])),
-        skewness=float(np.mean(centered**3) / m2**1.5) if shaped else math.nan,
-        excess_kurtosis=float(np.mean(centered**4) / m2**2 - 3.0) if shaped else math.nan,
+        skewness=float(np.mean(scaled**3) / m2**1.5) if shaped else math.nan,
+        excess_kurtosis=float(np.mean(scaled**4) / m2**2 - 3.0) if shaped else math.nan,
     )
 
 
