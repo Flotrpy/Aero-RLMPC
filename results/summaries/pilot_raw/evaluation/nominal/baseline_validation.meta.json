@@ -1,0 +1,19 @@
+{
+  "status": "completed",
+  "condition": "nominal",
+  "controller": "baseline",
+  "training_seed": null,
+  "split": "validation",
+  "n_episodes": 50,
+  "first_episode_seed": 50000,
+  "last_episode_seed": 50049,
+  "checkpoint": null,
+  "run_dir": null,
+  "controller_config_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\configs",
+  "env_config_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\configs",
+  "started_utc": "2026-12-20T00:26:57.721981+00:00",
+  "started_local": "2026-12-19T19:26:57.721981-05:00",
+  "ended_utc": "2026-12-20T00:27:21.766171+00:00",
+  "ended_local": "2026-12-19T19:27:21.766171-05:00",
+  "wall_seconds": 24.043763800000306
+}

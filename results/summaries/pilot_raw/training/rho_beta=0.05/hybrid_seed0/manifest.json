@@ -1,0 +1,78 @@
+{
+  "controller": "hybrid",
+  "training_seed": 0,
+  "config_hash": "c7cdcd48f4bf1b8de7d05073f81a8830745c988184026d5e911bb06b22a7a6d6",
+  "git_commit": "adb88d5f6fcd0f2462973161a9f2b376ccc04c9b6a256037fea88beca40d0688",
+  "git_dirty": true,
+  "packages": {
+    "python": "3.11.9",
+    "numpy": "2.4.6",
+    "torch": "2.16.0+cpu",
+    "stable-baselines3": "2.9.2",
+    "gymnasium": "1.4.0",
+    "cvxpy": "1.9.4",
+    "clarabel": "0.11.1"
+  },
+  "cpu": {
+    "processor": "AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
+    "cpu_count": 24,
+    "machine": "AMD64",
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "device": "cpu",
+  "timezone": "America/New_York",
+  "started_utc": "2026-12-17T04:15:11.220214+00:00",
+  "started_local": "2026-12-16T23:15:11.220214-05:00",
+  "ended_utc": "2026-12-17T04:40:12.226539+00:00",
+  "ended_local": "2026-12-16T23:40:12.226539-05:00",
+  "steps_completed": 100352,
+  "total_timesteps": 100000,
+  "status": "completed",
+  "checkpoints": [
+    "checkpoints/step_000000050000",
+    "checkpoints/step_000000100000"
+  ],
+  "resumes": 0,
+  "config_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\configs",
+  "details": {
+    "train_split": "train",
+    "validation_split": "validation",
+    "validation_seed_split": "validation",
+    "training_episode_seed_offset": 1000000000,
+    "training_episode_seed_span": 4611686018427387904,
+    "seed_splits": {
+      "train": [
+        0,
+        9
+      ],
+      "validation": [
+        50000,
+        50049
+      ],
+      "id_test": [
+        100000,
+        100199
+      ],
+      "ood_wind": [
+        200000,
+        200199
+      ],
+      "ood_atmos": [
+        300000,
+        300199
+      ],
+      "ood_combined": [
+        400000,
+        400199
+      ],
+      "calm_nominal": [
+        500000,
+        500049
+      ]
+    },
+    "residual": {
+      "rho_beta": 0.05,
+      "sigma0": 0.1
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "controller": "ppo",
+  "training_seed": 1,
+  "config_hash": "3d84c6dadaaf8230c1770e385aa37ed97be03fa8546eef3939f85b7cc7df744f",
+  "git_commit": "adb88d5f6fcd0f2462973161a9f2b376ccc04c9b6a256037fea88beca40d0688",
+  "git_dirty": true,
+  "packages": {
+    "python": "3.11.9",
+    "numpy": "2.4.6",
+    "torch": "2.16.0+cpu",
+    "stable-baselines3": "2.9.2",
+    "gymnasium": "1.4.0",
+    "cvxpy": "1.9.4",
+    "clarabel": "0.11.1"
+  },
+  "cpu": {
+    "processor": "AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
+    "cpu_count": 24,
+    "machine": "AMD64",
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "device": "cpu",
+  "timezone": "America/New_York",
+  "started_utc": "2026-12-17T04:44:01.946981+00:00",
+  "started_local": "2026-12-16T23:44:01.946981-05:00",
+  "ended_utc": "2026-12-17T04:51:37.634964+00:00",
+  "ended_local": "2026-12-16T23:51:37.634964-05:00",
+  "steps_completed": 100352,
+  "total_timesteps": 100000,
+  "status": "completed",
+  "checkpoints": [
+    "checkpoints/step_000000050000",
+    "checkpoints/step_000000100000"
+  ],
+  "resumes": 0,
+  "config_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\configs",
+  "details": {
+    "train_split": "train",
+    "validation_split": "validation",
+    "validation_seed_split": "validation",
+    "training_episode_seed_offset": 1000000000,
+    "training_episode_seed_span": 4611686018427387904,
+    "seed_splits": {
+      "train": [
+        0,
+        9
+      ],
+      "validation": [
+        50000,
+        50049
+      ],
+      "id_test": [
+        100000,
+        100199
+      ],
+      "ood_wind": [
+        200000,
+        200199
+      ],
+      "ood_atmos": [
+        300000,
+        300199
+      ],
+      "ood_combined": [
+        400000,
+        400199
+      ],
+      "calm_nominal": [
+        500000,
+        500049
+      ]
+    }
+  }
+}

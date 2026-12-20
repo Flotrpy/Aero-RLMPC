@@ -1,0 +1,19 @@
+{
+  "status": "completed",
+  "condition": "rho_beta=0.05",
+  "controller": "hybrid",
+  "training_seed": 1,
+  "split": "validation",
+  "n_episodes": 50,
+  "first_episode_seed": 50000,
+  "last_episode_seed": 50049,
+  "checkpoint": "final",
+  "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.05\\hybrid_seed1",
+  "controller_config_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\configs",
+  "env_config_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\configs",
+  "started_utc": "2026-12-20T00:28:12.785149+00:00",
+  "started_local": "2026-12-19T19:28:12.785149-05:00",
+  "ended_utc": "2026-12-20T00:32:57.193439+00:00",
+  "ended_local": "2026-12-19T19:32:57.193439-05:00",
+  "wall_seconds": 284.4087397000003
+}

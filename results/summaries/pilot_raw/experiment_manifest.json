@@ -1,0 +1,754 @@
+{
+  "experiment": {
+    "name": "pilot",
+    "kind": "pilot",
+    "description": "Pilot on validation seeds to choose rho_beta, clip range and reward normalization.",
+    "config_hash": "45ee8132ccec6b0b0f3f305e7f96c76280939139e2ee3f708d05aa5f7cc342a8",
+    "config": {
+      "name": "pilot",
+      "kind": "pilot",
+      "description": "Pilot on validation seeds to choose rho_beta, clip range and reward normalization.",
+      "controllers": [
+        "baseline",
+        "mpc",
+        "ppo",
+        "hybrid"
+      ],
+      "evaluation": {
+        "checkpoint": "final",
+        "splits": {
+          "validation": 50
+        }
+      },
+      "analysis": {
+        "success_threshold": 0.8,
+        "estimands": {},
+        "non_inferiority": null
+      },
+      "budget": "target",
+      "training": {
+        "seeds": {
+          "start": 0,
+          "count": 3
+        },
+        "total_timesteps": 100000,
+        "ppo_config": "controllers/ppo.yaml",
+        "hybrid_config": "controllers/hybrid.yaml",
+        "fallback": null
+      },
+      "ablations": {
+        "rho_beta": [
+          0.05,
+          0.1,
+          0.2,
+          0.5
+        ],
+        "clip_range": [
+          0.1,
+          0.2
+        ],
+        "norm_reward": [
+          false,
+          true
+        ]
+      }
+    }
+  },
+  "budget": {
+    "decision": "target",
+    "planned_training_seeds": [
+      0,
+      1,
+      2
+    ],
+    "planned_total_timesteps": 100000,
+    "note": "planned values only; actual steps and seeds are listed under training"
+  },
+  "source": null,
+  "plan": {
+    "conditions": [
+      "nominal",
+      "rho_beta=0.05",
+      "rho_beta=0.1",
+      "rho_beta=0.5",
+      "clip_range=0.1",
+      "norm_reward=true"
+    ],
+    "n_train_jobs": 27,
+    "n_evaluation_jobs": 29,
+    "evaluation_splits": {
+      "validation": 50
+    }
+  },
+  "training": {
+    "runs": [
+      {
+        "condition": "nominal",
+        "controller": "ppo",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\nominal\\ppo_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 101200,
+        "resumes": 2,
+        "started_utc": "2026-12-17T04:08:27.062878+00:00",
+        "ended_utc": "2026-12-17T04:19:13.036005+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "nominal",
+        "controller": "ppo",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\nominal\\ppo_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 101200,
+        "resumes": 2,
+        "started_utc": "2026-12-17T04:08:27.457935+00:00",
+        "ended_utc": "2026-12-17T04:19:22.820015+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "nominal",
+        "controller": "ppo",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\nominal\\ppo_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 101200,
+        "resumes": 2,
+        "started_utc": "2026-12-17T04:08:27.515942+00:00",
+        "ended_utc": "2026-12-17T04:19:11.307844+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "nominal",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\nominal\\hybrid_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:15:11.146174+00:00",
+        "ended_utc": "2026-12-17T04:39:32.337477+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "nominal",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\nominal\\hybrid_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:15:11.177174+00:00",
+        "ended_utc": "2026-12-17T04:39:30.124200+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "nominal",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\nominal\\hybrid_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:15:11.193181+00:00",
+        "ended_utc": "2026-12-17T04:39:42.699071+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.05",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.05\\hybrid_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:15:11.220214+00:00",
+        "ended_utc": "2026-12-17T04:40:12.226539+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.05",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.05\\hybrid_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:15:11.227214+00:00",
+        "ended_utc": "2026-12-17T04:40:17.631534+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.05",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.05\\hybrid_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:19:11.343845+00:00",
+        "ended_utc": "2026-12-17T04:44:10.531266+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.1",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.1\\hybrid_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:19:13.072005+00:00",
+        "ended_utc": "2026-12-17T04:44:01.921982+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.1",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.1\\hybrid_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:19:22.858528+00:00",
+        "ended_utc": "2026-12-17T04:44:25.056137+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.1",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.1\\hybrid_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:39:30.162199+00:00",
+        "ended_utc": "2026-12-17T05:04:29.427933+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.5",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.5\\hybrid_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:39:32.377476+00:00",
+        "ended_utc": "2026-12-17T05:02:23.702814+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.5",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.5\\hybrid_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:39:42.738073+00:00",
+        "ended_utc": "2026-12-17T05:02:29.988809+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "rho_beta=0.5",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\rho_beta=0.5\\hybrid_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:40:12.266538+00:00",
+        "ended_utc": "2026-12-17T05:03:02.563113+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "ppo",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\clip_range=0.1\\ppo_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:40:17.659046+00:00",
+        "ended_utc": "2026-12-17T04:47:35.981339+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "ppo",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\clip_range=0.1\\ppo_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:44:01.946981+00:00",
+        "ended_utc": "2026-12-17T04:51:37.634964+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "ppo",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\clip_range=0.1\\ppo_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:44:10.555263+00:00",
+        "ended_utc": "2026-12-17T04:51:39.446578+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\clip_range=0.1\\hybrid_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:44:25.097138+00:00",
+        "ended_utc": "2026-12-17T05:08:43.216365+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\clip_range=0.1\\hybrid_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:47:36.022340+00:00",
+        "ended_utc": "2026-12-17T05:11:45.663296+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\clip_range=0.1\\hybrid_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:51:37.668963+00:00",
+        "ended_utc": "2026-12-17T05:15:39.288961+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "ppo",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\norm_reward=true\\ppo_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:51:39.474574+00:00",
+        "ended_utc": "2026-12-17T04:58:21.065013+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "ppo",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\norm_reward=true\\ppo_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T04:58:21.094017+00:00",
+        "ended_utc": "2026-12-17T05:05:37.833243+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "ppo",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\norm_reward=true\\ppo_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 100352,
+        "resumes": 0,
+        "started_utc": "2026-12-17T05:02:23.730329+00:00",
+        "ended_utc": "2026-12-17T05:08:51.298345+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\norm_reward=true\\hybrid_seed0",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 101200,
+        "resumes": 1,
+        "started_utc": "2026-12-17T05:02:30.029317+00:00",
+        "ended_utc": "2026-12-20T00:26:32.814461+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\norm_reward=true\\hybrid_seed1",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 101200,
+        "resumes": 1,
+        "started_utc": "2026-12-17T05:03:02.598109+00:00",
+        "ended_utc": "2026-12-20T00:26:10.502638+00:00",
+        "device": "cpu"
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "run_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot\\runs\\norm_reward=true\\hybrid_seed2",
+        "planned_total_timesteps": 100000,
+        "status": "completed",
+        "steps_completed": 101200,
+        "resumes": 1,
+        "started_utc": "2026-12-17T05:04:29.467443+00:00",
+        "ended_utc": "2026-12-20T00:26:04.254076+00:00",
+        "device": "cpu"
+      }
+    ],
+    "seeds_completed": {
+      "clip_range=0.1/hybrid": [
+        0,
+        1,
+        2
+      ],
+      "clip_range=0.1/ppo": [
+        0,
+        1,
+        2
+      ],
+      "nominal/hybrid": [
+        0,
+        1,
+        2
+      ],
+      "nominal/ppo": [
+        0,
+        1,
+        2
+      ],
+      "norm_reward=true/hybrid": [
+        0,
+        1,
+        2
+      ],
+      "norm_reward=true/ppo": [
+        0,
+        1,
+        2
+      ],
+      "rho_beta=0.05/hybrid": [
+        0,
+        1,
+        2
+      ],
+      "rho_beta=0.1/hybrid": [
+        0,
+        1,
+        2
+      ],
+      "rho_beta=0.5/hybrid": [
+        0,
+        1,
+        2
+      ]
+    },
+    "incomplete_runs": []
+  },
+  "evaluation": {
+    "completed": [
+      {
+        "condition": "nominal",
+        "controller": "baseline",
+        "training_seed": null,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "nominal",
+        "controller": "mpc",
+        "training_seed": null,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "nominal",
+        "controller": "ppo",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "nominal",
+        "controller": "ppo",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "nominal",
+        "controller": "ppo",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "nominal",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "nominal",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "nominal",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.05",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.05",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.05",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.1",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.1",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.1",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.5",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.5",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "rho_beta=0.5",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "ppo",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "ppo",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "ppo",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "clip_range=0.1",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "ppo",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "ppo",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "ppo",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "hybrid",
+        "training_seed": 0,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "hybrid",
+        "training_seed": 1,
+        "split": "validation",
+        "n_episodes": 50
+      },
+      {
+        "condition": "norm_reward=true",
+        "controller": "hybrid",
+        "training_seed": 2,
+        "split": "validation",
+        "n_episodes": 50
+      }
+    ],
+    "missing": []
+  },
+  "provenance": {
+    "git_commit": "bf2b051add40c55715b9fc34980e8f4bc692bdcd2490271e1a329b229a777e7d",
+    "git_dirty": false,
+    "packages": {
+      "python": "3.11.9",
+      "numpy": "2.4.6",
+      "torch": "2.16.0+cpu",
+      "stable-baselines3": "2.9.2",
+      "gymnasium": "1.4.0",
+      "cvxpy": "1.9.4",
+      "clarabel": "0.11.1"
+    },
+    "cpu": {
+      "processor": "AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
+      "cpu_count": 24,
+      "machine": "AMD64",
+      "platform": "Windows-10-10.0.26300-SP0"
+    },
+    "config_dir": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\configs",
+    "output_root": "C:\\Users\\affan\\Documents\\Aero-RLMPC\\results\\raw\\pilot"
+  },
+  "timestamps": {
+    "timezone": "America/New_York",
+    "created_utc": "2026-12-20T00:26:37.876515+00:00",
+    "created_local": "2026-12-19T19:26:37.876515-05:00",
+    "updated_utc": "2026-12-20T00:38:57.680793+00:00",
+    "updated_local": "2026-12-19T19:38:57.680793-05:00"
+  },
+  "stages": [
+    {
+      "stage": "train",
+      "started_utc": "2026-12-20T00:01:11.341945+00:00",
+      "ended_utc": "2026-12-20T00:26:37.875528+00:00",
+      "workers": 8,
+      "controllers": null,
+      "seeds": null,
+      "outcomes": {
+        "completed": 3,
+        "skipped": 24,
+        "failed": 0,
+        "missing_run": 0
+      },
+      "summaries": []
+    },
+    {
+      "stage": "evaluate",
+      "started_utc": "2026-12-20T00:26:39.357975+00:00",
+      "ended_utc": "2026-12-20T00:38:54.294058+00:00",
+      "workers": 8,
+      "controllers": null,
+      "seeds": null,
+      "outcomes": {
+        "completed": 29,
+        "skipped": 0,
+        "failed": 0,
+        "missing_run": 0
+      },
+      "summaries": []
+    }
+  ]
+}
